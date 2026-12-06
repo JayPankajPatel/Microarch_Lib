@@ -51,13 +51,19 @@ module ring_endpoint #(
     idle_token = (bus_in.control == IDLE) && bus_in.data.tok_dest.token;
     safe_idle = (r.rx_state == WAIT_START) && (bus_in.control == IDLE);
 
-    if ((r.rx_state != WAIT_START) && r.local_packet) rin.bus_out = '0;
+    if ((r.rx_state != WAIT_START) && r.local_packet &&
+        ((bus_in.control == CONTINUE) || (bus_in.control == END))) rin.bus_out = '0;
     case (r.rx_state)
       WAIT_START: if (bus_in.control == START) begin
         rin.local_packet = (bus_in.data.tok_dest.destination == DEVICE_ID);
         if (bus_in.data.tok_dest.destination == DEVICE_ID) begin
           rin.bus_out = '0;
           if (bus_in.data.tok_dest.token) rin.has_token = 1'b1;
+        end else if (bus_in.data.tok_dest.token && tx_valid &&
+                     !r.has_token && (tx_length <= 8)) begin
+          // Capture the token but finish forwarding this packet before TX.
+          rin.has_token = 1'b1;
+          rin.bus_out.data.tok_dest.token = 1'b0;
         end
         rin.rx_state = GET_SOURCE;
       end
