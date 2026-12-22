@@ -1,0 +1,6 @@
+TILE,PIO_SEQ3
+INCLUDE,./../include/Base.csv
+NORTH,Co0,0,-1,Ci0,1,CARRY="dummy"
+BEL,./pio_bel.sv
+MATRIX,GENERATE
+EndTILE
