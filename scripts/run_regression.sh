@@ -58,6 +58,23 @@ echo "$out" | tail -1
 results+=("common/verif/tests (pytest): $(echo "$out" | tail -1)")
 echo
 
+# Per-block Python golden models / ISA tests (e.g. blocks/pio, ADR 0030).
+# Each block's model dir and sw dir go on PYTHONPATH, matching ty.toml.
+mapfile -t model_dirs < <(find blocks -path '*/verif/model/tests' -type d | sort)
+for tests_dir in "${model_dirs[@]}"; do
+  block_dir=${tests_dir%/verif/model/tests}
+  echo "=== $tests_dir (pytest) ==="
+  set +e
+  out=$(PYTHONPATH="$repo_root/$block_dir/sw:$repo_root/$block_dir/verif/model" \
+    pytest -q "$tests_dir" 2>&1)
+  status=$?
+  set -e
+  echo "$out" | tail -1
+  [[ "$status" -ne 0 ]] && overall_status=1
+  results+=("$tests_dir (pytest): $(echo "$out" | tail -1)")
+  echo
+done
+
 echo "=== regression summary ==="
 for line in "${results[@]}"; do
   echo "$line"

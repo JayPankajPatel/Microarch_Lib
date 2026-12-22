@@ -12,4 +12,12 @@ extend-exclude = ["*.md"]
 extend-select = ["I"]
 
 [lint.isort]
-known-first-party = ["axis_struct", "axis_tb", "base_tb", "ma_clkrst"]
+known-first-party = [
+    "axis_struct",
+    "axis_tb",
+    "base_tb",
+    "ma_clkrst",
+    "pio_asm",
+    "pio_bus_models",
+    "pio_model",
+]

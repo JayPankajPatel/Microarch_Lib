@@ -1,0 +1,12 @@
+; UART receiver, 8N1, LSB first. SM tick = 8x baud. Pin 0 = RX.
+; Each byte is pushed as 8 bits (two 4-bit RX beats, low nibble first).
+.in_base 0
+.in_shift right
+idle:   wait 1 pin 0            ; line idle (also skips reset/sync junk)
+        wait 0 pin 0            ; falling edge of start bit
+        set x, 7        [7]
+        nop             [1]     ; first sample ~1.4-1.6 bits after the edge
+bit:    in pins, 1      [6]
+        jmp x-- bit             ; 8 ticks per data bit
+        push
+        jmp idle                ; waits out the stop bit (no framing check)

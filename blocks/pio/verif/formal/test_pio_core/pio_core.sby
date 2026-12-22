@@ -1,0 +1,32 @@
+[tasks]
+prove
+cover
+
+[options]
+prove: mode prove
+prove: depth 8
+cover: mode cover
+cover: depth 24
+
+[engines]
+smtbmc z3
+
+[script]
+# Program, divisor and map are free but static (pio_core_formal_env), so the
+# proof covers every program. read_slang -D FORMAL per ADR 0024.
+read_slang -D FORMAL -Icommon/rtl pio_pkg.sv pio_core.sv ma_axis_checker.sv pio_core_bind.sv --top pio_core
+prep -top pio_core
+select -assert-min 1 t:$check
+# A missing bind file is silent; these turn it into an ERROR. 8 = 3 rules +
+# 5 covers per AXI-Stream checker; 13 = 9 asserts + 4 covers in the core
+# checker; 1 = ConfigStatic in the env (the reset assume is immediate). ADR 0025.
+select -assert-count 8 t:$check */u_tx_chk.* %i
+select -assert-count 8 t:$check */u_rx_chk.* %i
+select -assert-count 13 t:$check */u_core_chk.* %i
+
+[files]
+blocks/pio/rtl/pio_pkg.sv
+blocks/pio/rtl/pio_core.sv
+common/verif/sva/ma_axis_checker.sv
+blocks/pio/verif/formal/test_pio_core/pio_core_bind.sv
+common/rtl common/rtl

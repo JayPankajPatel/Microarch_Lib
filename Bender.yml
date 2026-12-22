@@ -16,6 +16,10 @@ sources:
       - common/rtl
     files:
       - blocks/basic/rtl/*.sv
+      # pio_pkg first: Verilator needs a package parsed before its importers.
+      - blocks/pio/rtl/pio_pkg.sv
+      - blocks/pio/rtl/pio_core.sv
+      - blocks/pio/rtl/pio_bel.sv
       - blocks/stochastic/pnr/*.sv
       - blocks/stochastic/rtl/*.sv
 

@@ -1,0 +1,15 @@
+; UART transmitter, 8N1, LSB first. SM tick = 8x baud (div = f_clk/(8*baud) - 1).
+; Pin 0 = TX. Fabric word: tdata[7:0] = byte (upper bits ignored).
+.out_base 0
+.set_base 0
+.set_count 1
+.out_shift right
+        set pins, 1             ; idle high (value first: no glitch)
+        set pindirs, 0b0001
+loop:   pull
+        set x, 7
+        set pins, 0     [7]     ; start bit: 8 ticks
+bit:    out pins, 1     [6]
+        jmp x-- bit             ; 8 ticks per data bit
+        set pins, 1     [7]     ; stop bit (>= 8 ticks; +2 for jmp/pull)
+        jmp loop
