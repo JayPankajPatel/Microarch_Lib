@@ -2,7 +2,8 @@
 # strobe open T..3T, next write 5T (ConfigFSM long_frame_strobe; one write per 5 clocks).
 set P $::env(P); set LIB $::env(LIB); set T $::env(TCLK)
 read_liberty $LIB/sg13cmos5l_stdcell_$::env(CORNER).lib
-foreach t {W_IO LUT4AB PIO_SEQ3E N_term_single S_term_single N_term_PIO_SEQ2 S_term_PIO_SEQ2} { read_verilog $P/Tile/$t/macro/final_views/nl/$t.nl.v }
+# TILES: every tile type of the fabric
+foreach t $::env(TILES) { read_verilog $P/Tile/$t/macro/final_views/nl/$t.nl.v }
 read_verilog $P/Fabric/macro/final_views/nl/eFPGA.nl.v
 link_design eFPGA
 foreach i [get_cells Tile_*] {

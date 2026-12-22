@@ -1,0 +1,14 @@
+# Real confirmed floor at the fabric's row height (2026-09-20): 280x245.28,
+# clean LVS/DRC/antenna/disconnected-pin signoff. The original standalone
+# floor (265.44x230.16) does NOT hold at the taller row-matched height --
+# 265.44 width hit a real antenna violation (W6END[11], ratio 1.41 vs
+# required) once height grew to 245.28, contradicting the usual "more
+# height only helps" assumption. More width (not more height) is what
+# cleared it. Not bisected below 280 -- diminishing returns, stopped here.
+# 320 um wide: at 300 the tile is 95% full with the pads added and does not route (CMOS5L, Metal4 max, 2026-12-21).
+DIE_AREA: [0, 0, 320, 245.28]
+
+# Repair slow edges after global placement; the stock tile loop has no such step.
+FABULOUS_LOOP_SUBSTITUTE_STEPS:
+  "+OpenROAD.AddBuffers": OpenROAD.RepairDesignPostGPL
+MAX_TRANSITION_CONSTRAINT: 0.7

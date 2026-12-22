@@ -70,6 +70,9 @@ Option 1 makes every program change a recompile, and it spends switch-matrix por
   - Hardened on CMOS5L (2026-12-21 trial, FABulous 2.3.1, LibreLane 3.1.0.dev8) with Metal4 as the top layer, because Tiny Tapeout reserves TopMetal1: PIO_SEQ3E 300 × 245.28 µm, LUT4AB 290.4 × 245.28 µm. DRC, LVS and antenna are clean.
   - The fabric with two PIO_SEQ3E (W_IO, LUT4AB, PIO_SEQ3E, two rows) stitches clean at 648.48 × 549.36 µm = 0.356 mm².
   - Both tiles are wider than they need to be for logic alone (280.32 and 244.8 µm) to make room for about 650 repair buffers each; see Speed.
+- **The fabric for the 8x4 slot** (2026-12-21): W_IO, four LUT4AB, PIO_IO, two rows. 64 logic cells, 2 PIOs, 8 general pads, 1539.84 × 549.36 µm = 0.846 mm², with DRC, LVS and antenna clean and no slew violations.
+  - Tiny Tapeout's 8x4 slot on CMOS5L is 1724.16 × 710.64 µm (`tt-support-tools`, `tile_sizes.yaml`), so neither a third row (about 795 µm) nor a fifth LUT column (about 1830 µm) fits. The strip above or below is free for the configuration logic.
+  - Two PIOs use all 8 of Tiny Tapeout's bidirectional pins, and 8 general pads match its 8 inputs and 8 outputs.
 - **Speed** (OpenSTA on the hardened, stitched CMOS5L layout, 2026-12-21; method in `blocks/pio/docs/integration/fabulous_2_3/README.md`).
 
   | Limit (MHz) | slow 1.08 V 125 °C | typ 1.20 V 25 °C | fast 1.32 V -40 °C |
@@ -79,7 +82,7 @@ Option 1 makes every program change a recompile, and it spends switch-matrix por
   | UART echo design, best placement | 62 (42) | 99 (67) | 152 (103) |
 
   - "Was" is the same RTL without the repair step. The stock FABulous tile flow does no buffering of high-fanout nets, and its slew checker has no corners set, so 303 pins past the library's slew limit at the slow corner went unreported. Adding `OpenROAD.RepairDesignPostGPL` after placement removed all of them.
-  - The four bridge designs reach 56 to 65 MHz at the slow corner, 91 to 105 typical, 139 to 160 fast (best of 8 placements; the worst was 39 at slow). Paths from and to the pads are not constrained yet.
+  - The four bridge designs reach 56 to 65 MHz at the slow corner, 91 to 105 typical, 139 to 160 fast (best of 8 placements; the worst was 39 at slow). Paths from and to the pads are not constrained yet. On the six-column fabric they reach 57 to 59 at slow, and a fifth, 28-cell design 55. The PIO on its own reaches 99 there (PIO_IO), 109 in PIO_SEQ3E.
   - The echo's limiting path is `tx_tready` of one PIO through two LUT tiles to `rx_tready` of the other.
   - Configuration loading has 17 ns of setup and 37 ns of hold slack at 50 MHz, slow corner. Hold is met everywhere checked.
   - nextpnr's own Fmax is not used: FABulous takes a BEL's port delays from synthesis, not from the layout.
@@ -87,6 +90,7 @@ Option 1 makes every program change a recompile, and it spends switch-matrix por
   - FABulous puts EXTERNAL pins on the side of the tile that faces the fabric border, and falls back to SOUTH for an interior tile (`Fabric.determine_border_side`). There the pins face the next tile, not a pad.
   - An interior PIO_SEQ3 simulates correctly and hardens clean on its own, but the fabric stitch fails: the pins of both PIOs in the column land on the same spots (`GRT-0080 Invalid pin placement`).
   - The edge version, `PIO_SEQ3E`, terminates the east-going wires and takes E_IO's place in the last column. That costs the fabric 4 of its 8 general I/O pads.
+  - `PIO_IO` gives those pads back: PIO_SEQ3E plus the two pads of E_IO in one edge tile. The pads cost 8 config bits (598 of 640) and no PIO routing: their outputs replace duplicates of `irq` and use long-wire tracks that were tied to ground. The alternative, a separate E_IO column, would put the PIO back in the interior. PIO_IO is 320 µm wide (at 300 it does not route).
   - `generate_switch_matrix_list` only supports four-sided tiles, so `make_edge_list.py` derives the edge list from its output.
 - **The BelMap names bit 0 of each vector bare: `PROG=0, PROG_1=1, ...`, likewise `DIV` and `MAP`.**
   - bit_gen canonicalizes the FASM with the `fasm` library, which writes bit 0 of a vector feature under its bare name (`X2Y1.A.PROG`, not `X2Y1.A.PROG[0]`).
@@ -125,6 +129,7 @@ Results from 2026-12-21:
   - A UART echo (X2Y2 receives, 6 LUTs join the nibbles, X2Y1 sends) returns 40 of 40 bytes on the same fabric. This covers EXTERNAL `pin_in` and the `rx_*` ports, which the TX-only test did not. `irq` has not run on the fabric.
   - SPI and I2C run on the same fabric in four bridge designs (`fabulous_2_3/bridges/`), each at most 15 of the 16 logic cells. UART to SPI: 200 bytes. SPI to UART: 200 bytes. UART to I2C and I2C to UART (repeated START): 24 bytes each, with and without up to 300 clocks of stretching, with every bus edge inside the Fast-mode limits. A missing I2C target raises the NACK flag. Four broken variants (swapped nibbles, no wait for the result, SCL too fast, STOP for repeated START) all fail.
   - The same bitstreams pass on the hardened tiles' post-layout netlists (zero-delay gate simulation, configuration logic still RTL), with every flip-flop starting at 0 and again at 1. With unknown start values the two read designs fail at start-up, which these two runs show is simulator pessimism.
+  - Six-column fabric: the four bridges plus `i2c_to_spi` (NACK retry; register select and status on PIO_IO's pads) pass on the RTL and on the post-layout netlists, from both flip-flop start values. Four broken variants of `i2c_to_spi` fail. Configuration loading has 13.7 ns of setup slack at 50 MHz, slow corner.
   - The stitched layout has 24 PIO pads at 24 distinct positions, and 0 disconnected pins.
 - **Manual Icarus check** (no pixi package yet). Run `blocks/pio/docs/integration/flatten_bel.sh <repo> pio_bel_flat.sv && iverilog -g2012 -s pio_bel -o /dev/null pio_bel_flat.sv`. It must exit 0. The only acceptable output is Icarus's "sorry: constant selects" and "unique qualities" notices.
 - **Formal** (`blocks/pio/verif/formal/test_pio_core/pio_core.sby`; `pixi run run-formal` gives PASS):

@@ -1,9 +1,10 @@
 `timescale 1ns / 1ps
 `default_nettype none
 // Loads a bridge's bitstream into the fabric RTL and checks it from the pads.
-// +mode=0 uart_to_spi, 1 spi_to_uart, 2 uart_to_i2c, 3 i2c_to_uart
+// +mode=0 uart_to_spi, 1 spi_to_uart, 2 uart_to_i2c, 3 i2c_to_uart,
+// 4 i2c_to_spi
 // +addr=<hex> I2C target address (default 50), +stretch=<clocks> maximum clock stretch
-// Fabric clock 50 MHz. X2Y2 pins = pin[3:0], X2Y1 pins = pin[7:4].
+// Fabric clock 50 MHz. Row 2 PIO = pin[3:0], row 1 PIO = pin[7:4].
 module bridge_tb;
     integer mode = 0, stretch = 0, n = 24, bit_clks, bad = 0;
     reg [6:0] addr = 7'h50;
@@ -18,15 +19,21 @@ module bridge_tb;
     reg uart_rx = 1'b1, miso = 1'b1, sda_low = 1'b0, scl_low = 1'b0;
     wire [7:0] line = (pin_out & pin_oe) | ~pin_oe;
     wire is_i2c = mode >= 2;
+    wire is_spi = mode <= 1 || mode == 4;
+    reg [1:0] sel = 2'b10;  // register select pads of i2c_to_spi
+    wire [7:0] reg_want = mode == 4 ? {6'b001010, sel} : 8'hFE;
     wire absent = is_i2c && addr != 7'h50;
     wire sda = line[0] & !sda_low, scl = line[1] & !scl_low;
-    wire sck = line[0], mosi = line[1], cs_n = line[3];
+    // SPI is on the row 2 PIO, or on row 1 when I2C has row 2.
+    wire [3:0] spi = is_i2c ? line[7:4] : line[3:0];
+    wire sck = spi[0], mosi = spi[1], cs_n = spi[3];
     wire uart_tx = line[4];
-    wire [7:0] pin_in = is_i2c ? {3'b111, uart_rx, 2'b11, scl, sda}
+    wire [7:0] pin_in = mode == 4 ? {cs_n, miso, mosi, sck, 2'b11, scl, sda} :
+                        is_i2c ? {3'b111, uart_rx, 2'b11, scl, sda}
                                : {3'b111, uart_rx, cs_n, miso, mosi, sck};
-    wire [3:0] pad;
+    wire [7:0] pad;
     eFPGA_top dut (
-        .I_top(pad), .T_top(), .O_top({2'b0, en, rst_n}),
+        .I_top(pad), .T_top(), .O_top({4'b0, sel, en, rst_n}),
         .pin_in(pin_in), .pin_out(pin_out), .pin_oe(pin_oe),
         .A_config_C(), .B_config_C(), .CLK(clk), .resetn(resetn),
         .SelfWriteStrobe(strobe), .SelfWriteData(cfg), .Rx(1'b1), .ComActive(), .ReceiveLED(),
@@ -78,30 +85,30 @@ module bridge_tb;
     // SPI mode 0 target
     reg [7:0] sin, sout, reply;  // sout shifts, reply keeps the whole byte
     integer sbits = 0, bursts = 0;
-    always @(negedge cs_n) if (en && !is_i2c) begin
+    always @(negedge cs_n) if (en && is_spi) begin
         if (sck !== 1'b0) fail("SCK high when CS_n falls");
         sbits = 0; reply = $random; sout = reply; miso = sout[7];
     end
-    always @(posedge sck) if (en && !is_i2c && !cs_n) begin
+    always @(posedge sck) if (en && is_spi && !cs_n) begin
         sin = {sin[6:0], mosi}; sbits = sbits + 1;
         if (sbits % 8 == 0) begin
-            if (mode == 0) got_byte(sin);
+            if (mode != 1) got_byte(sin);
             else begin
                 if (sin !== (sbits == 8 ? 8'h9F : 8'h00)) fail("SPI command byte");
                 if (sbits > 8) expect_byte(reply);
             end
         end
     end
-    always @(negedge sck) if (en && !is_i2c && !cs_n) begin
+    always @(negedge sck) if (en && is_spi && !cs_n) begin
         if (sbits % 8 == 0) begin reply = $random; sout = reply; end else sout = sout << 1;
         miso = sout[7];
     end
-    always @(posedge cs_n) if (en && !is_i2c && $time > 0) begin
+    always @(posedge cs_n) if (en && is_spi && $time > 0) begin
         if (sck !== 1'b0) fail("SCK high when CS_n rises");
-        if (sbits != (mode == 0 ? 8 : 32)) fail("SPI burst length");
+        if (sbits != (mode == 1 ? 32 : 8)) fail("SPI burst length");
         bursts = bursts + 1;
     end
-    always @(mosi) if (en && !is_i2c && !cs_n && sck) fail("MOSI moved while SCK high");
+    always @(mosi) if (en && is_spi && !cs_n && sck) fail("MOSI moved while SCK high");
 
     // I2C target: one register pointer, one random byte per read. Checks the
     // Fast-mode (400 kHz) bus timing from the UM10204 table on every edge.
@@ -156,12 +163,12 @@ module bridge_tb;
             end else if (selected && !reading) begin
                 sda_low = 1'b1; reg_ptr = ish;
                 if (mode == 2) got_byte(ish);
-                else if (ish !== 8'hFE) fail("register address");
+                else if (ish !== reg_want) fail("register address");
             end else sda_low = 1'b0;
         end else if (ibit == 9) begin
             ibit = 0; sda_low = 1'b0;
             if (selected && reading && first) begin
-                if (reg_ptr !== 8'hFE) fail("read without register address");
+                if (reg_ptr !== reg_want) fail("read without register address");
                 iout = $random; expect_byte(iout); sda_low = !iout[7];
             end
             first = 1'b0;
@@ -177,6 +184,7 @@ module bridge_tb;
         if ($value$plusargs("addr=%h", addr)) ;
         if ($value$plusargs("stretch=%d", stretch)) ;
         if ($value$plusargs("n=%d", n)) ;
+        if ($value$plusargs("sel=%b", sel)) ;
         bit_clks = is_i2c ? 432 : 8;
         $readmemh(hex, mem);
         repeat (4) @(posedge clk); resetn = 1'b0; repeat (4) @(posedge clk); resetn = 1'b1;
@@ -202,8 +210,15 @@ module bridge_tb;
             join
         end
         // The free-running readers may have one burst in flight.
-        if (n_got < n || !absent && n_want - n_got > ((mode == 1) ? 3 : (mode == 3) ? 2 : 0))
+        if (mode == 4 && absent) begin
+            if (n_got != 0 || starts < 2) fail("NACKed read must retry and not reach SPI");
+        end else if (n_got < n || !absent && n_want - n_got > ((mode == 1) ? 3 : (mode >= 3) ? 2 : 0))
             fail("bytes missing");
+        if (mode == 4) begin
+            if (pad[4] !== absent) fail("NACK pad");
+            if (!absent && pad[6] !== want[n_got-1][0]) fail("LSB pad");
+            if (!absent && pad[7] !== n_got[0]) fail("count pad");
+        end
         if (mode == 3 && pad[2] !== absent) fail("NACK flag");
         $display("mode %0d: want %0d got %0d, bursts %0d, S %0d Sr %0d P %0d, SCL min %0d ns, io_out[2] %b, bad %0d: %s",
                  mode, n_want, n_got, bursts, starts, restarts, stops, is_i2c ? min_period : 0,

@@ -11,7 +11,7 @@ set -euo pipefail
 proj=$(cd "$1" && pwd)
 cells=$(cd "$3" && pwd)
 cd "$2"
-tiles=(W_IO LUT4AB PIO_SEQ3E N_term_single S_term_single N_term_PIO_SEQ2 S_term_PIO_SEQ2)
+mapfile -t tiles < <(sed -n 's|^Tile,./Tile/\([^/]*\)/.*|\1|p' "$proj/fabric.csv")
 netlists=("$proj/Fabric/macro/final_views/nl/eFPGA.nl.v")
 for t in "${tiles[@]}"; do netlists+=("$proj/Tile/$t/macro/final_views/nl/$t.nl.v"); done
 # The configuration logic around the fabric is not hardened yet: RTL.
@@ -34,6 +34,10 @@ for init in 0 1; do
     vvp "gates/tb_$init.vvp" +mode=2 +n=8 +stretch=300 +bitstream_hex=uart_to_i2c.hex
     vvp "gates/tb_$init.vvp" +mode=3 +n=8 +stretch=300 +bitstream_hex=i2c_to_uart.hex
     vvp "gates/tb_$init.vvp" +mode=3 +n=4 +addr=51 +bitstream_hex=i2c_to_uart.hex
+    if [ -f i2c_to_spi.hex ]; then
+      vvp "gates/tb_$init.vvp" +mode=4 +n=8 +stretch=300 +bitstream_hex=i2c_to_spi.hex
+      vvp "gates/tb_$init.vvp" +mode=4 +n=4 +addr=51 +bitstream_hex=i2c_to_spi.hex
+    fi
   } | tee "gates/sim_$init.log"
 done
-[ "$(cat gates/sim_?.log | grep -c ': PASS$')" = 10 ] || { echo "FAILED" >&2; exit 1; }
+[ "$(cat gates/sim_?.log | grep -c ': PASS$')" = "$([ -f i2c_to_spi.hex ] && echo 14 || echo 10)" ] || { echo "FAILED" >&2; exit 1; }

@@ -1,9 +1,10 @@
+set tile $::env(TILE)  ;# PIO_SEQ3E or PIO_IO
 set ::sta_dynamic_loop_breaking 1
 set F $::env(F); set LIB $::env(LIB)
 read_liberty $LIB/sg13cmos5l_stdcell_$::env(CORNER).lib
-read_verilog $F/nl/PIO_SEQ3E.nl.v
-link_design PIO_SEQ3E
-read_spef $F/spef/nom/PIO_SEQ3E.nom.spef
+read_verilog $F/nl/$tile.nl.v
+link_design $tile
+read_spef $F/spef/nom/$tile.nom.spef
 create_clock -name UserCLK -period 20 [get_ports UserCLK]
 set_propagated_clock [get_clocks UserCLK]
 source $::env(CASE)
