@@ -41,7 +41,7 @@ foreach {v g} [list [expr {$my0 - 14.5}] [expr {$my0 - 6}] [expr {$my1 + 6}] [ex
     strap Metal3 $::env(GND_NET) $g 6 $cy
 }
 # The fabric's straps, taken from its pins: x range, and how far up and down they reach
-# (the empty corners above and below W_IO have none, so its straps start further in).
+# (the corners above and below W_IO have no Metal4, so its straps start further in).
 set ::pio_straps {}
 foreach {net pin} [list $::env(VDD_NET) VPWR $::env(GND_NET) VGND] {
     set reach {}

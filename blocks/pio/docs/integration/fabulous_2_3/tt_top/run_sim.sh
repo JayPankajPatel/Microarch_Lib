@@ -15,5 +15,8 @@ vvp tb_tt.vvp +mode=3 +stretch=300 +bitstream_hex=i2c_to_uart.hex
 vvp tb_tt.vvp +mode=3 +addr=51 +n=4 +bitstream_hex=i2c_to_uart.hex
 vvp tb_tt.vvp +mode=4 +stretch=300 +bitstream_hex=i2c_to_spi.hex
 vvp tb_tt.vvp +mode=4 +addr=51 +n=4 +bitstream_hex=i2c_to_spi.hex
+# The chip must reset the design by itself: nothing drives the reset pad.
+vvp tb_tt.vvp +mode=0 +n=100 +autoreset +bitstream_hex=uart_to_spi.hex
+vvp tb_tt.vvp +mode=3 +stretch=300 +autoreset +bitstream_hex=i2c_to_uart.hex
 } | tee sim_tt.log
-[ "$(grep -c ': PASS$' sim_tt.log)" = 7 ] || { echo "FAILED" >&2; exit 1; }
+[ "$(grep -c ': PASS$' sim_tt.log)" = 9 ] || { echo "FAILED" >&2; exit 1; }

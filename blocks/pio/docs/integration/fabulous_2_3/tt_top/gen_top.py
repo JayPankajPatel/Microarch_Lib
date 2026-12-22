@@ -4,6 +4,7 @@
 usage: gen_top.py <FABulous project> > tt_um_pio_fabric.v
 Pin order is that of the generated eFPGA_top.v, so designs and testbenches made for
 eFPGA_top keep their pin numbers: O_top = ui_in, I_top = uo_out, PIO pins = uio.
+Pad 0 is also held low by the chip while it loads (automatic reset).
 """
 
 import re
@@ -23,7 +24,7 @@ src = (Path(sys.argv[1]) / "Fabric/eFPGA_top.v").read_text()
 inst = find(r"eFPGA eFPGA_inst \((.*?)\n\);")
 rows = int(find(r"NumberOfRows=(\d+)"))
 cols = int(find(r"NumberOfCols=(\d+)"))
-net = {"I_top": "pad_out", "O_top": "ui_in", "pin_in": "uio_in"}
+net = {"I_top": "pad_out", "O_top": "pad_in", "pin_in": "uio_in"}
 ports = []
 for port, sig, idx in re.findall(r"\.(Tile_\w+)\((\w+)\[(\d+)\]\)", inst):
     if sig in ("T_top", "A_config_C", "B_config_C"):  # uo_out has no output enable
@@ -37,6 +38,9 @@ print(f"""`default_nettype none
 // rst_n low clears the loader. Then load a bitstream on ui_in[7:5] = MOSI, SCK, CS_n
 // (see spi_cfg.sv). Until it is complete every output is off and uo_out[0] shows that
 // the header was seen; after it, all 24 pins belong to the loaded design.
+//
+// The fabric's flip-flops have no start value. Pad 0 is the design's active-low reset: the
+// chip holds it low until 16 clocks after the bitstream is complete, then ui_in[0] drives it.
 module tt_um_pio_fabric (
     input  wire [7:0] ui_in,
     output wire [7:0] uo_out,
@@ -61,6 +65,12 @@ module tt_um_pio_fabric (
     assign uio_out = pin_out & {{8{{done}}}};
     assign uio_oe = pin_oe & {{8{{done}}}};
     wire _unused = ena;
+
+    reg [4:0] hold;  // bit 4: the design's reset is released
+    always @(posedge clk)
+        if (!done) hold <= 5'd0;
+        else if (!hold[4]) hold <= hold + 5'd1;
+    wire [7:0] pad_in = {{ui_in[7:1], ui_in[0] & hold[4]}};
 
     spi_cfg #(.ROWS({rows}), .COLS({cols})) loader (
         .clk(clk), .rst_n(rst_s[1]), .cs_n(ui_in[5]), .sck(ui_in[6]), .mosi(ui_in[7]),

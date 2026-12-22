@@ -22,7 +22,7 @@ c |= {
     "FP_DEF_TEMPLATE": f"{work}/tt/tech/ihp-sg13cmos5l/def/tt_block_8x4_pgvdd.def",
     "VDD_PIN": "VPWR", "GND_PIN": "VGND", "RT_MAX_LAYER": "Metal4",
 }
-# The LEF blocks all Metal4 in the empty corners above and below W_IO, where the VGND
+# The LEF blocks all Metal4 in the corners above and below W_IO, where the VGND
 # strap must pass. Leave its track open there.
 lef = open(f"{views}/lef/eFPGA.lef").read()
 for y in ("520.170 68.810 546.985", "1.535 68.810 29.190"):

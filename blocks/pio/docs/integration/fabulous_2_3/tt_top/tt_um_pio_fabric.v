@@ -4,6 +4,9 @@
 // rst_n low clears the loader. Then load a bitstream on ui_in[7:5] = MOSI, SCK, CS_n
 // (see spi_cfg.sv). Until it is complete every output is off and uo_out[0] shows that
 // the header was seen; after it, all 24 pins belong to the loaded design.
+//
+// The fabric's flip-flops have no start value. Pad 0 is the design's active-low reset: the
+// chip holds it low until 16 clocks after the bitstream is complete, then ui_in[0] drives it.
 module tt_um_pio_fabric (
     input  wire [7:0] ui_in,
     output wire [7:0] uo_out,
@@ -28,6 +31,12 @@ module tt_um_pio_fabric (
     assign uio_out = pin_out & {8{done}};
     assign uio_oe = pin_oe & {8{done}};
     wire _unused = ena;
+
+    reg [4:0] hold;  // bit 4: the design's reset is released
+    always @(posedge clk)
+        if (!done) hold <= 5'd0;
+        else if (!hold[4]) hold <= hold + 5'd1;
+    wire [7:0] pad_in = {ui_in[7:1], ui_in[0] & hold[4]};
 
     spi_cfg #(.ROWS(2), .COLS(6)) loader (
         .clk(clk), .rst_n(rst_s[1]), .cs_n(ui_in[5]), .sck(ui_in[6]), .mosi(ui_in[7]),
@@ -61,14 +70,14 @@ module tt_um_pio_fabric (
         .Tile_X0Y1_A_I_top(pad_out[5]),
         .Tile_X5Y1_B_I_top(pad_out[6]),
         .Tile_X5Y1_A_I_top(pad_out[7]),
-        .Tile_X0Y2_B_O_top(ui_in[0]),
-        .Tile_X0Y2_A_O_top(ui_in[1]),
-        .Tile_X5Y2_B_O_top(ui_in[2]),
-        .Tile_X5Y2_A_O_top(ui_in[3]),
-        .Tile_X0Y1_B_O_top(ui_in[4]),
-        .Tile_X0Y1_A_O_top(ui_in[5]),
-        .Tile_X5Y1_B_O_top(ui_in[6]),
-        .Tile_X5Y1_A_O_top(ui_in[7]),
+        .Tile_X0Y2_B_O_top(pad_in[0]),
+        .Tile_X0Y2_A_O_top(pad_in[1]),
+        .Tile_X5Y2_B_O_top(pad_in[2]),
+        .Tile_X5Y2_A_O_top(pad_in[3]),
+        .Tile_X0Y1_B_O_top(pad_in[4]),
+        .Tile_X0Y1_A_O_top(pad_in[5]),
+        .Tile_X5Y1_B_O_top(pad_in[6]),
+        .Tile_X5Y1_A_O_top(pad_in[7]),
         .Tile_X0Y2_B_T_top(),
         .Tile_X0Y2_A_T_top(),
         .Tile_X5Y2_B_T_top(),

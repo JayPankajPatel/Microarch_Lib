@@ -26,6 +26,7 @@ for init in 0 1; do
     vvp "gates_tt/tb_$init.vvp" +mode=3 +n=4 +addr=51 +bitstream_hex=i2c_to_uart.hex
     vvp "gates_tt/tb_$init.vvp" +mode=4 +n=8 +stretch=300 +bitstream_hex=i2c_to_spi.hex
     vvp "gates_tt/tb_$init.vvp" +mode=4 +n=4 +addr=51 +bitstream_hex=i2c_to_spi.hex
+    vvp "gates_tt/tb_$init.vvp" +mode=0 +n=60 +autoreset +bitstream_hex=uart_to_spi.hex
   } | tee "gates_tt/sim_$init.log"
 done
-[ "$(cat gates_tt/sim_?.log | grep -c ': PASS$')" = 14 ] || { echo "FAILED" >&2; exit 1; }
+[ "$(cat gates_tt/sim_?.log | grep -c ': PASS$')" = 16 ] || { echo "FAILED" >&2; exit 1; }

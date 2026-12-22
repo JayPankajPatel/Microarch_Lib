@@ -86,14 +86,20 @@ Speeds are for the 6-column fabric. The first four also fit the 3-column one (16
 | Pins | While loading | After |
 |---|---|---|
 | `ui_in[5]`, `[6]`, `[7]` | `CS_n`, `SCK` (at most clk/4), `MOSI` | general pads in |
-| `ui_in[4:0]` | unused | general pads in |
+| `ui_in[4:1]` | unused | general pads in |
+| `ui_in[0]` | unused | general pad in, and the design's `rst_n`: the chip holds it low until 16 clocks after loading (ADR 0033) |
 | `uo_out` | 0; bit 0 goes high once the header is seen | general pads out |
 | `uio` | off | PIO pins: row 2 on `[3:0]`, row 1 on `[7:4]` |
 
 To load: pulse `rst_n` low, then send the `bit_gen` file unchanged, SPI mode 0, MSB first. 366 words, about 1 ms at clk = 50 MHz.
 
+The fabric's flip-flops have no start value, unlike an FPGA's. Use pad 0 as an active-low reset for every register that needs one. An FPGA prototype hides a missing reset.
+
+Loading a design over another one: write zeros to all frames first, in the same stream (`cocotb/test_chip.py`, `blank_first`). Without that, old and new routing can join into an oscillating loop until the load is complete. The outputs are off meanwhile, but it draws current and hangs a simulation.
+
 - `gen_top.py <project>` writes `tt_um_pio_fabric.v` from the project's `eFPGA_top.v`; `spi_cfg.sv` is the loader.
 - `run_sim.sh <build of bridges/run.sh>`: the bridge checks through the chip pins, on RTL. `run_gates.sh`: the same on the post-layout netlists.
+- `cocotb/`: whole-chip tests with published UART, SPI and I2C models (ADR 0034). `pixi run -e chip make -C <this dir>/tt_top/cocotb BUILD=<build of bridges/run.sh>`.
 - `harden.sh <project> <work dir>`: the layout. The work dir needs `tt/` (tt-support-tools, branch `ihp-sg13cmos5l`), `template/` (ttihp-verilog-template, branch `cmos5l`) and `pdk/` (from tt-gds-action's `install_sg13cmos5l.sh`). Run it with `nix shell github:librelane/librelane/3.1.0.dev3`.
 - `pdn_cfg.tcl`: the power grid.
 - `chip_sta.tcl`: timing with the real tiles. The flow itself sees the fabric as a black box, so its own report covers only the loader.

@@ -3,6 +3,7 @@
 // Loads a bridge's bitstream into the fabric RTL and checks it from the pads.
 // +mode=0 uart_to_spi, 1 spi_to_uart, 2 uart_to_i2c, 3 i2c_to_uart,
 // 4 i2c_to_spi
+// +autoreset: rst_n and en are high from power-up, so the chip must reset the design itself
 // +addr=<hex> I2C target address (default 50), +stretch=<clocks> maximum clock stretch
 // Fabric clock 50 MHz. Row 2 PIO = pin[3:0], row 1 PIO = pin[7:4].
 module bridge_tb;
@@ -11,6 +12,7 @@ module bridge_tb;
     reg [2047:0] hex;
 
     reg clk = 1'b0, resetn = 1'b1, strobe = 1'b0, rst_n = 1'b0, en = 1'b0;
+    reg autoreset = 1'b0;
     reg [31:0] cfg = 0;
     always #10 clk = !clk;
 
@@ -33,7 +35,7 @@ module bridge_tb;
                                : {3'b111, uart_rx, cs_n, miso, mosi, sck};
     wire [7:0] pad;
     eFPGA_top dut (
-        .I_top(pad), .T_top(), .O_top({4'b0, sel, en, rst_n}),
+        .I_top(pad), .T_top(), .O_top({4'b0, sel, en | autoreset, rst_n | autoreset}),
         .pin_in(pin_in), .pin_out(pin_out), .pin_oe(pin_oe),
         .A_config_C(), .B_config_C(), .CLK(clk), .resetn(resetn),
         .SelfWriteStrobe(strobe), .SelfWriteData(cfg), .Rx(1'b1), .ComActive(), .ReceiveLED(),
@@ -185,6 +187,7 @@ module bridge_tb;
         if ($value$plusargs("stretch=%d", stretch)) ;
         if ($value$plusargs("n=%d", n)) ;
         if ($value$plusargs("sel=%b", sel)) ;
+        autoreset = $test$plusargs("autoreset");
         bit_clks = is_i2c ? 432 : 8;
         $readmemh(hex, mem);
         repeat (4) @(posedge clk); resetn = 1'b0; repeat (4) @(posedge clk); resetn = 1'b1;
@@ -197,8 +200,11 @@ module bridge_tb;
 `ifdef TT_TOP
         wait (!dut.loading);  // tt_top/as_efpga_top.v shifts the bitstream in itself
 `endif
-        repeat (100) @(negedge clk); rst_n = 1'b1;
-        repeat (6) @(negedge clk); en = 1'b1;
+        // With +autoreset the design starts by itself, so the models must be ready at once.
+        if (!autoreset) repeat (100) @(negedge clk);
+        rst_n = 1'b1;
+        if (!autoreset) repeat (6) @(negedge clk);
+        en = 1'b1;
         repeat (40) @(negedge clk);
         if (mode == 0 || mode == 2) begin
             uart_send(8'h00); uart_send(8'hFF); uart_send(8'hA5);
