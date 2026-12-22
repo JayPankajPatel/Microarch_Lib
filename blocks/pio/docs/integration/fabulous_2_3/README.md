@@ -36,7 +36,27 @@ FABulous treat the tile as interior and put the pins on the south side.
 4. Real speed of a bitstream, on the stitched layout (seconds per run):
    1. `timing/bitstream_case.py` turns the FASM into case analysis (needs `fasm` from the Nix shell).
    2. `timing/fabric_sta.tcl` with `MODE=edges` lists the arcs that bitstream makes inactive.
-   3. `timing/cut_loops.py` writes a copy of the fabric without the routing's structural loops.
-   4. `timing/fabric_sta.tcl` with `MODE=time`. Check that it reports no loops, no `differs from constraint` warnings, and no gate with 0.000 delay on the path.
+   3. If the log has `differs from constraint` warnings, run `timing/drop_conflicts.py` on it and repeat step 2 until it prints 0. This happens when a design routes a constant 1.
+   4. `timing/cut_loops.py` writes a copy of the fabric without the routing's structural loops.
+   5. `timing/fabric_sta.tcl` with `MODE=time`. Check that it reports no loops, no `differs from constraint` warnings, and no gate with 0.000 delay on the path.
 5. PIO alone, any program: `timing/routing_case.py`, then `timing/pio_tile_sta.tcl`.
 6. Configuration loading: `timing/config_sta.tcl`.
+
+## Bridges: SPI and I2C on the fabric
+
+`bridges/` has four user designs that join two protocols, one per PIO tile. The PIOs run the
+bus timing; the logic cells only hand over words and collect results.
+
+| Design | What it does | Logic cells (of 16) | Max clock, slow corner |
+|---|---|---|---|
+| `uart_to_spi` | each UART byte is one SPI write burst | 6 | 65 MHz |
+| `spi_to_uart` | sends `9F`, reads 3 bytes, sends them over UART | 12 | 58 MHz |
+| `uart_to_i2c` | each UART byte is written to I2C address 50 | 15 | 56 MHz |
+| `i2c_to_uart` | register read with repeated START, sent over UART | 15 | 57 MHz |
+
+- `run.sh <project> <build>` builds the bitstreams and checks them on the fabric RTL. `run_gates.sh` repeats the checks on the hardened tiles' netlists.
+- `bridge_tb.v` models the UART, SPI target and I2C target from the pads, with random data and clock stretching. It checks the I2C edges against the Fast-mode (400 kHz) limits at a 50 MHz fabric clock.
+- `run.sh` fixes the placement seed of each design (best of 8). Other seeds go as low as 39 MHz, so time the bitstream you use.
+- `pio_programs.vh` comes from `gen_programs.py`. Rerun it after changing a program.
+- Rule for one step counter per transaction: an engine pushes the result of word n before it pulls word n+1, so hold `tx_tvalid` low while a result is draining.
+- `uart_to_i2c` does not report a NACK, and `i2c_to_uart` does not report one on its second address byte: there are no cells left for it.

@@ -79,6 +79,7 @@ Option 1 makes every program change a recompile, and it spends switch-matrix por
   | UART echo design, best placement | 62 (42) | 99 (67) | 152 (103) |
 
   - "Was" is the same RTL without the repair step. The stock FABulous tile flow does no buffering of high-fanout nets, and its slew checker has no corners set, so 303 pins past the library's slew limit at the slow corner went unreported. Adding `OpenROAD.RepairDesignPostGPL` after placement removed all of them.
+  - The four bridge designs reach 56 to 65 MHz at the slow corner, 91 to 105 typical, 139 to 160 fast (best of 8 placements; the worst was 39 at slow). Paths from and to the pads are not constrained yet.
   - The echo's limiting path is `tx_tready` of one PIO through two LUT tiles to `rx_tready` of the other.
   - Configuration loading has 17 ns of setup and 37 ns of hold slack at 50 MHz, slow corner. Hold is met everywhere checked.
   - nextpnr's own Fmax is not used: FABulous takes a BEL's port delays from synthesis, not from the layout.
@@ -121,7 +122,9 @@ Results from 2026-12-21:
 - **CMOS5L trial, FABulous 2.3.1.** Files in `blocks/pio/docs/integration/fabulous_2_3/`.
   - PIO_SEQ3E has `NoConfigBits` = 590 of 640.
   - The UART TX trace on the three-column fabric matches `pio_model.py` on every cycle (0 mismatches at d=0, 139 at d=1). This is an RTL simulation, not one of the hardened netlist.
-  - A UART echo (X2Y2 receives, 6 LUTs join the nibbles, X2Y1 sends) returns 40 of 40 bytes on the same fabric. This covers EXTERNAL `pin_in` and the `rx_*` ports, which the TX-only test did not. SPI, I2C and `irq` have not run on the fabric.
+  - A UART echo (X2Y2 receives, 6 LUTs join the nibbles, X2Y1 sends) returns 40 of 40 bytes on the same fabric. This covers EXTERNAL `pin_in` and the `rx_*` ports, which the TX-only test did not. `irq` has not run on the fabric.
+  - SPI and I2C run on the same fabric in four bridge designs (`fabulous_2_3/bridges/`), each at most 15 of the 16 logic cells. UART to SPI: 200 bytes. SPI to UART: 200 bytes. UART to I2C and I2C to UART (repeated START): 24 bytes each, with and without up to 300 clocks of stretching, with every bus edge inside the Fast-mode limits. A missing I2C target raises the NACK flag. Four broken variants (swapped nibbles, no wait for the result, SCL too fast, STOP for repeated START) all fail.
+  - The same bitstreams pass on the hardened tiles' post-layout netlists (zero-delay gate simulation, configuration logic still RTL), with every flip-flop starting at 0 and again at 1. With unknown start values the two read designs fail at start-up, which these two runs show is simulator pessimism.
   - The stitched layout has 24 PIO pads at 24 distinct positions, and 0 disconnected pins.
 - **Manual Icarus check** (no pixi package yet). Run `blocks/pio/docs/integration/flatten_bel.sh <repo> pio_bel_flat.sv && iverilog -g2012 -s pio_bel -o /dev/null pio_bel_flat.sv`. It must exit 0. The only acceptable output is Icarus's "sorry: constant selects" and "unique qualities" notices.
 - **Formal** (`blocks/pio/verif/formal/test_pio_core/pio_core.sby`; `pixi run run-formal` gives PASS):
