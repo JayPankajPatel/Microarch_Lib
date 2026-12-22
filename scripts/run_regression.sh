@@ -65,7 +65,7 @@ for tests_dir in "${model_dirs[@]}"; do
   block_dir=${tests_dir%/verif/model/tests}
   echo "=== $tests_dir (pytest) ==="
   set +e
-  out=$(PYTHONPATH="$repo_root/$block_dir/sw:$repo_root/$block_dir/verif/model" \
+  out=$(PYTHONPATH="$repo_root/common/verif:$repo_root/$block_dir/sw:$repo_root/$block_dir/verif/model" \
     pytest -q "$tests_dir" 2>&1)
   status=$?
   set -e

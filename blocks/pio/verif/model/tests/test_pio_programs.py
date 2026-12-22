@@ -1,4 +1,4 @@
-"""ISA gate: the four mandatory-protocol programs, run in the golden model
+"""ISA gate: the protocol programs, run in the golden model
 against cycle-level protocol counterparts. If any of these cannot be written
 to pass within DEPTH and the config-bit budget, the ISA is not frozen."""
 
@@ -6,14 +6,9 @@ from pathlib import Path
 
 import pytest
 
+from pin_models import I2cTarget, SpiTarget, UartSource, decode_uart
 from pio_asm import DEPTH, IW, assemble
-from pio_bus_models import (
-    Harness,
-    I2cTarget,
-    SpiTarget,
-    UartSource,
-    decode_uart,
-)
+from pio_bus_models import Harness
 from pio_model import PioModel
 
 PROGRAMS = Path(__file__).resolve().parents[3] / "sw" / "programs"
@@ -26,7 +21,18 @@ def load(name: str, div: int = 0) -> PioModel:
     return PioModel(prog.words, prog.map, div)
 
 
-@pytest.mark.parametrize("name", ["uart_tx", "uart_rx", "spi_mode0", "i2c_master"])
+@pytest.mark.parametrize(
+    "name",
+    [
+        "uart_tx",
+        "uart_rx",
+        "spi_mode0",
+        "spi_mode1",
+        "spi_mode2",
+        "spi_mode3",
+        "i2c_master",
+    ],
+)
 def test_program_fits_depth(name: str) -> None:
     assert len(assemble((PROGRAMS / f"{name}.pio").read_text()).words) <= DEPTH
 
@@ -60,16 +66,31 @@ def spi_word(byte: int, last: bool) -> int:
     return (byte << 3) | (int(last) << 2)  # tdata[10:3] byte, [2] last
 
 
+@pytest.mark.parametrize("mode", [0, 1, 2, 3])
 @pytest.mark.parametrize("div", [0, 2])
-def test_spi_mode0_full_duplex_bursts(div: int) -> None:
-    target = SpiTarget(reply=[0xC3, 0x5A, 0x01])
-    h = Harness(load("spi_mode0", div), target)
+def test_spi_full_duplex_bursts(div: int, mode: int) -> None:
+    target = SpiTarget(reply=[0xC3, 0x5A, 0x01], mode=mode)
+    h = Harness(load(f"spi_mode{mode}", div), target)
     h.send(spi_word(0x9E, False), spi_word(0x01, True), spi_word(0xF0, True))
     h.run(1200 * (div + 1))
     assert target.received == [0x9E, 0x01, 0xF0]
     assert h.rx == [0xC3, 0x5A, 0x01]
     assert target.cs_rises == 2  # burst of 2, then burst of 1
     assert h.pin_trace(3)[-1] == 1  # CS_n deasserted at end
+    assert h.pin_trace(0)[-1] == mode >> 1  # SCK idles at CPOL
+    assert target.violations == 0
+
+
+@pytest.mark.parametrize("mode", [0, 1, 2, 3])
+@pytest.mark.parametrize("wrong", [1, 2, 3])
+def test_spi_target_of_another_mode_notices(mode: int, wrong: int) -> None:
+    """Control: the target model must not accept every program."""
+    target = SpiTarget(reply=[0xC3, 0x5A], mode=mode ^ wrong)
+    h = Harness(load(f"spi_mode{mode}"), target)
+    h.send(spi_word(0x9E, False), spi_word(0x01, True))
+    h.run(1200)
+    ok = target.received == [0x9E, 0x01] and h.rx == [0xC3, 0x5A]
+    assert not ok or target.violations
 
 
 # ---- I2C ----------------------------------------------------------------

@@ -121,6 +121,7 @@ pins hold their state, and RX beats keep draining.
 | `uart_tx` | 9 | `tdata[7:0]` = byte. SM tick = 8× baud |
 | `uart_rx` | 8 | — (pushes 8 bits). SM tick = 8× baud |
 | `spi_mode0` | 13 | `tdata[10:3]` = byte, `tdata[2]` = last byte of burst. SCK = tick/8 |
+| `spi_mode1`, `2`, `3` | 13 | as `spi_mode0`, other clock polarity and phase |
 | `i2c_master` | 15 | `tdata[10:3]` = byte, `[2]` = ack-slot value, `[1]` = end after this byte, `[0]` = end with repeated START (1) or STOP (0). Pushes `{byte, ack}` (9 bits) |
 
 **I2C repeated START.** A word with `[1]` = 1 ends the transaction after its

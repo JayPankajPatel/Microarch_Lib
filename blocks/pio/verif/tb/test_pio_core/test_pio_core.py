@@ -17,16 +17,16 @@ import cocotb
 from cocotb.triggers import FallingEdge, ReadOnly, RisingEdge
 
 from base_tb import BaseTB
-from pio_asm import PioMap, assemble
-from pio_bus_models import (
+from pin_models import (
     Env,
-    Harness,
     I2cTarget,
     PullUps,
     SpiTarget,
     UartSource,
     decode_uart,
 )
+from pio_asm import PioMap, assemble
+from pio_bus_models import Harness
 from pio_model import PioIn, PioModel, PioOut
 
 PROGRAMS = Path(__file__).resolve().parents[3] / "sw" / "programs"
@@ -149,14 +149,38 @@ def i2c_word(
     )
 
 
-@cocotb.test()
-async def spi_mode0_lockstep(dut):
-    """SPI mode 0 full duplex: RTL == model; target and controller data match."""
-    target = SpiTarget([0xC3, 0x5A, 0x01])
+async def check_spi(dut, mode: int) -> None:
+    """Full duplex: RTL == model; target and controller data match."""
+    target = SpiTarget([0xC3, 0x5A, 0x01], mode)
     words = (spi_word(0x9E), spi_word(0x01, last=True), spi_word(0xF0, last=True))
-    h = await run_protocol(dut, "spi_mode0", target, words, 1200)
+    h = await run_protocol(dut, f"spi_mode{mode}", target, words, 1200)
     assert target.received == [0x9E, 0x01, 0xF0]
     assert h.rx == [0xC3, 0x5A, 0x01]
+    assert target.violations == 0
+
+
+@cocotb.test()
+async def spi_mode0_lockstep(dut):
+    """SPI mode 0: clock idles low, data sampled on the first edge."""
+    await check_spi(dut, 0)
+
+
+@cocotb.test()
+async def spi_mode1_lockstep(dut):
+    """SPI mode 1: clock idles low, data sampled on the second edge."""
+    await check_spi(dut, 1)
+
+
+@cocotb.test()
+async def spi_mode2_lockstep(dut):
+    """SPI mode 2: clock idles high, data sampled on the first edge."""
+    await check_spi(dut, 2)
+
+
+@cocotb.test()
+async def spi_mode3_lockstep(dut):
+    """SPI mode 3: clock idles high, data sampled on the second edge."""
+    await check_spi(dut, 3)
 
 
 @cocotb.test()

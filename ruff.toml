@@ -17,7 +17,9 @@ known-first-party = [
     "axis_tb",
     "base_tb",
     "ma_clkrst",
+    "pin_models",
     "pio_asm",
     "pio_bus_models",
     "pio_model",
+    "tt_chip_tb",
 ]
