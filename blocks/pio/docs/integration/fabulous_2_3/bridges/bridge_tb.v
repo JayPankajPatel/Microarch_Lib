@@ -194,6 +194,9 @@ module bridge_tb;
             repeat (2) @(negedge clk); strobe = 1'b1; @(negedge clk) strobe = 1'b0;
             repeat (2) @(negedge clk);
         end
+`ifdef TT_TOP
+        wait (!dut.loading);  // tt_top/as_efpga_top.v shifts the bitstream in itself
+`endif
         repeat (100) @(negedge clk); rst_n = 1'b1;
         repeat (6) @(negedge clk); en = 1'b1;
         repeat (40) @(negedge clk);

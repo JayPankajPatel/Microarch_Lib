@@ -79,3 +79,23 @@ Speeds are for the 6-column fabric. The first four also fit the 3-column one (16
 - `uart_to_i2c` does not report a NACK, and `i2c_to_uart` does not report one on its second address byte: they were made to fit 16 cells.
 - To run them on real hardware, see `pio_fabric/` in the AS02MC04 card repo (`Alibaba-Card-Bringup`): the fabric emulated on a Kintex UltraScale+ and driven over PCIe.
 
+## Tiny Tapeout top
+
+`tt_top/` puts the 6-column fabric in Tiny Tapeout's 8x4 slot (ADR 0032). Tiny Tapeout supplies the pads; the design ends at 43 pins on the slot's top edge.
+
+| Pins | While loading | After |
+|---|---|---|
+| `ui_in[5]`, `[6]`, `[7]` | `CS_n`, `SCK` (at most clk/4), `MOSI` | general pads in |
+| `ui_in[4:0]` | unused | general pads in |
+| `uo_out` | 0; bit 0 goes high once the header is seen | general pads out |
+| `uio` | off | PIO pins: row 2 on `[3:0]`, row 1 on `[7:4]` |
+
+To load: pulse `rst_n` low, then send the `bit_gen` file unchanged, SPI mode 0, MSB first. 366 words, about 1 ms at clk = 50 MHz.
+
+- `gen_top.py <project>` writes `tt_um_pio_fabric.v` from the project's `eFPGA_top.v`; `spi_cfg.sv` is the loader.
+- `run_sim.sh <build of bridges/run.sh>`: the bridge checks through the chip pins, on RTL. `run_gates.sh`: the same on the post-layout netlists.
+- `harden.sh <project> <work dir>`: the layout. The work dir needs `tt/` (tt-support-tools, branch `ihp-sg13cmos5l`), `template/` (ttihp-verilog-template, branch `cmos5l`) and `pdk/` (from tt-gds-action's `install_sg13cmos5l.sh`). Run it with `nix shell github:librelane/librelane/3.1.0.dev3`.
+- `pdn_cfg.tcl`: the power grid.
+- `chip_sta.tcl`: timing with the real tiles. The flow itself sees the fabric as a black box, so its own report covers only the loader.
+
+Not covered: gate simulation with real delays, supply drop through the bars (hand estimate only), and Tiny Tapeout's own GitHub build.
