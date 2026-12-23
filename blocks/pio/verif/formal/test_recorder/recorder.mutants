@@ -1,0 +1,94 @@
+# the ring is one word too long and overwrites the header
+blocks/pio/rtl/recorder.sv
+- LAST = 8'd254, HEADER
++ LAST = 8'd255, HEADER
+
+# freezes one entry late
+blocks/pio/rtl/recorder.sv
+- rin.frozen = r.left == 8'd1;
++ rin.frozen = r.left == 8'd0;
+
+# the longest setting keeps one entry too few
+blocks/pio/rtl/recorder.sv
+- 2'd3 ? 8'd254 :
++ 2'd3 ? 8'd253 :
+
+# a second trigger starts the count again
+blocks/pio/rtl/recorder.sv
+- if (fires && cfg[1] && !r.triggered) begin
++ if (fires && cfg[1]) begin
+
+# triggers although switched off
+blocks/pio/rtl/recorder.sv
+- if (fires && cfg[1] && !r.triggered) begin
++ if (fires && !r.triggered) begin
+
+# triggers on the other edge
+blocks/pio/rtl/recorder.sv
+- = cfg[6] ? r.pins & ~r.prior
++ = !cfg[6] ? r.pins & ~r.prior
+
+# goes on writing once frozen
+blocks/pio/rtl/recorder.sv
+- rst_n ? entry && !r.frozen : r.active
++ rst_n ? entry : r.active
+
+# writes an entry in the reset clock, instead of the header
+blocks/pio/rtl/recorder.sv
+- mem_addr = !rst_n ? HEADER : entry
++ mem_addr = entry
+
+# no header
+blocks/pio/rtl/recorder.sv
+- !r.frozen : r.active;
++ !r.frozen : 1'b0;
+
+# header without the wrapped flag
+blocks/pio/rtl/recorder.sv
+- {r.next, r.wrapped, r.triggered
++ {r.next, 1'b0, r.triggered
+
+# keeps the old levels
+blocks/pio/rtl/recorder.sv
+- value = {r.age, r.pins};
++ value = {r.age, r.prior};
+
+# misses a change of the last pin
+blocks/pio/rtl/recorder.sv
+- entry = r.pins != r.prior;
++ entry = r.pins[6:0] != r.prior[6:0];
+
+# pins pass only one flip-flop
+blocks/pio/rtl/recorder.sv
+- rin.pins = r.pins_meta;
++ rin.pins = pins;
+
+# reads while it writes
+blocks/pio/rtl/recorder.sv
+- assign mem_re = r.dumping && !mem_we;
++ assign mem_re = r.dumping;
+
+# a read cannot be stopped
+blocks/pio/rtl/recorder.sv
+- if (stop_dump) rin.dumping = 1'b0;
++ if (1'b0) rin.dumping = 1'b0;
+
+# a read goes on during a recording
+blocks/pio/rtl/recorder.sv
+- rin.active = 1'b1;
++ rin.active = !r.dumping;
+
+# an entry after three nibbles
+blocks/pio/rtl/recorder.sv
+- entry = r.count == 2'd3;
++ entry = r.count == 2'd2;
+
+# sends without being asked
+blocks/pio/rtl/recorder.sv
+- assign sout = r.dumping && mem_rdata[~r.bits];
++ assign sout = mem_rdata[~r.bits];
+
+# a recording that cuts off a read starts in the wrong slot
+blocks/pio/rtl/recorder.sv
+- HEADER : entry ? slot : r.next;
++ HEADER : r.dumping ? r.next : slot;

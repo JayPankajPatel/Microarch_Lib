@@ -24,10 +24,10 @@ load: read_slang -D FORMAL -D COVER_LOAD -Icommon/rtl ConfigFSM.v Frame_Select.v
 prep -top spi_cfg
 select -assert-min 1 t:$check
 # A missing bind file is silent; this turns it into an ERROR (ADR 0025).
-# 22 asserts, plus 2 covers or, for the load, 4.
-prove: select -assert-count 24 t:$check */u_chk.* %i
-cover: select -assert-count 24 t:$check */u_chk.* %i
-load: select -assert-count 26 t:$check */u_chk.* %i
+# 24 asserts, plus 2 covers or, for the load, 4.
+prove: select -assert-count 26 t:$check */u_chk.* %i
+cover: select -assert-count 26 t:$check */u_chk.* %i
+load: select -assert-count 28 t:$check */u_chk.* %i
 # FABulous's logic resets asynchronously. After the counts: this replaces the $check cells.
 async2sync
 

@@ -23,14 +23,19 @@ blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_pio_fabric.v
 - assign uio_oe = pin_oe & {8{on}};
 + assign uio_oe = pin_oe;
 
-# output values not gated
+# pin values gated again: they race with the enables
 blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_pio_fabric.v
-- assign uio_out = pin_out & {8{on}};
-+ assign uio_out = pin_out;
+- assign uio_out = pin_out;
++ assign uio_out = pin_out & {8{on}};
+
+# two pin values swapped
+blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_pio_fabric.v
+- assign uio_out = pin_out;
++ assign uio_out = {pin_out[7:2], pin_out[0], pin_out[1]};
 
 # pads not gated
 blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_pio_fabric.v
-- assign uo_out = on ? pad_out : {7'b0, run & synced};
+- assign uo_out = on ? pad_out : {6'b0, run & sout, run & synced};
 + assign uo_out = pad_out;
 
 # two enables swapped
@@ -40,8 +45,8 @@ blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_pio_fabric.v
 
 # header flag shown during reset
 blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_pio_fabric.v
-- {7'b0, run & synced}
-+ {7'b0, synced}
+- {6'b0, run & sout, run & synced}
++ {6'b0, run & sout, synced}
 
 # design's reset released at once
 blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_pio_fabric.v
@@ -97,3 +102,53 @@ blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_pio_fabric.v
 blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_pio_fabric.v
 - .FrameData({frame_data[63:32], frame_data, frame_data[31:0]}),
 + .FrameData({frame_data[63:32], frame_data[31:0], frame_data[63:32], frame_data[31:0]}),
+
+# memory sent on the wrong pad
+blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_pio_fabric.v
+- {6'b0, run & sout, run & synced}
++ {5'b0, run & sout, 1'b0, run & synced}
+
+# memory sent during reset
+blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_pio_fabric.v
+- {6'b0, run & sout, run & synced}
++ {6'b0, sout, run & synced}
+
+# a read does not end with CS_n
+blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_pio_fabric.v
+- .stop_dump(idle | synced)
++ .stop_dump(synced)
+
+# a read goes on during a load
+blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_pio_fabric.v
+- .stop_dump(idle | synced)
++ .stop_dump(idle)
+
+# a read starts although CS_n is already high
+blocks/pio/rtl/recorder.sv
+- end else if (dump && !stop_dump) begin
++ end else if (dump) begin
+
+# records before a design is loaded
+blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_pio_fabric.v
+- .run(on & hold[4])
++ .run(run)
+
+# recorder reset by the raw pin
+blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_pio_fabric.v
+- .clk(clk), .rst_n(rst_s[1]), .run
++ .clk(clk), .rst_n(rst_n), .run
+
+# recorder listens to the wrong pads
+blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_pio_fabric.v
+- .fab_strobe(pad_out[4]), .fab_trigger(pad_out[5])
++ .fab_strobe(pad_out[5]), .fab_trigger(pad_out[4])
+
+# the header asks for the memory too
+blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
+- r.state == HEADER && sh == 32'hFAB0_FABD
++ r.state == HEADER && sh[31:4] == 28'hFAB0_FAB
+
+# the read word also starts a load
+blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
+- HEADER: if (sh == 32'hFAB0_FAB1)
++ HEADER: if (sh[31:4] == 28'hFAB0_FAB)

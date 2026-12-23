@@ -44,3 +44,5 @@ To add a new one: copy `template.md` (base format is [MADR](https://adr.github.i
 | [0036](0036-prove-the-loader-against-fabulous.md) | The bitstream loader is proven against FABulous's own configuration logic, and the chip with a fabric that may output anything | Proposed |
 | [0037](0037-can-transmitter-from-pios-and-logic-cells.md) | The demo the PIO cannot do alone is a CAN transmitter: PIOs do bit timing and memory reads, logic cells do CRC, stuffing and arbitration | Proposed |
 | [0038](0038-third-protocol-from-logic-cells.md) | UART, SPI and I2C at once: the UART is built from logic cells, because more PIOs would cost the cells CAN needs | Proposed |
+| [0039](0039-traffic-recorder-in-the-empty-strip.md) | A traffic recorder with 512 bytes of memory fills the strip above the fabric, instead of a processor or analog parts | Proposed |
+| [0040](0040-enable-alone-turns-a-pin-off.md) | Reset turns a PIO pin off by its enable alone; gating the value too let a high pin pulse low | Proposed |

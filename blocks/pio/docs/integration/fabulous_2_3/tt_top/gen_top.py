@@ -40,6 +40,10 @@ print(f"""`default_nettype none
 // (see spi_cfg.sv). Until it is complete every output is off and uo_out[0] shows that
 // the header was seen; after it, all 24 pins belong to the loaded design.
 //
+// A recorder watches the 8 PIO pins, or 4 bits at a time from the design: uo_out[3:0] data,
+// [4] strobe, [5] trigger (see blocks/pio/rtl/recorder.sv). After the next reset, the word FAB0FABD
+// on the loader's pins makes the chip send the recording on uo_out[1], a bit per SCK, until CS_n rises.
+//
 // The fabric's flip-flops have no start value. Pad 0 is the design's active-low reset: the
 // chip holds it low until 16 clocks after the bitstream is complete, then ui_in[0] drives it.
 module tt_um_pio_fabric (
@@ -56,7 +60,8 @@ module tt_um_pio_fabric (
     reg [1:0] rst_s;
     always @(posedge clk) rst_s <= {{rst_s[0], rst_n}};
 
-    wire done, synced;
+    wire done, synced, dump, tick, idle, sout;
+    wire [8:0] settings;
     wire [7:0] pad_out, pin_out, pin_oe;
     wire [{rows * 32 - 1}:0] frame_data;
     wire [{cols * 20 - 1}:0] frame_strobe;
@@ -64,8 +69,10 @@ module tt_um_pio_fabric (
     // until the reset has reached `done`.
     wire run = &rst_s;
     wire on = run & done;
-    assign uo_out = on ? pad_out : {{7'b0, run & synced}};
-    assign uio_out = pin_out & {{8{{on}}}};
+    assign uo_out = on ? pad_out : {{6'b0, run & sout, run & synced}};
+    // The enable alone turns a pin off. Gating the value too makes them race: a high pin can
+    // then pulse low on its way off (ADR 0040).
+    assign uio_out = pin_out;
     assign uio_oe = pin_oe & {{8{{on}}}};
     wire _unused = ena;
 
@@ -77,7 +84,21 @@ module tt_um_pio_fabric (
 
     spi_cfg #(.ROWS({rows}), .COLS({cols})) loader (
         .clk(clk), .rst_n(rst_s[1]), .cs_n(ui_in[5]), .sck(ui_in[6]), .mosi(ui_in[7]),
-        .done(done), .synced(synced), .frame_data(frame_data), .frame_strobe(frame_strobe)
+        .done(done), .synced(synced), .dump(dump), .tick(tick), .idle(idle), .settings(settings),
+        .frame_data(frame_data), .frame_strobe(frame_strobe)
+    );
+
+    wire [7:0] mem_addr;
+    wire [15:0] mem_wdata, mem_rdata;
+    wire mem_we, mem_re;
+    recorder recorder (
+        .clk(clk), .rst_n(rst_s[1]), .run(on & hold[4]), .cfg(settings), .pins(uio_in),
+        .fab_data(pad_out[3:0]), .fab_strobe(pad_out[4]), .fab_trigger(pad_out[5]),
+        .dump(dump), .dump_tick(tick), .stop_dump(idle | synced), .sout(sout),
+        .mem_addr(mem_addr), .mem_wdata(mem_wdata), .mem_we(mem_we), .mem_re(mem_re), .mem_rdata(mem_rdata)
+    );
+    recorder_ram ram (
+        .clk(clk), .addr(mem_addr), .wdata(mem_wdata), .we(mem_we), .re(mem_re), .rdata(mem_rdata)
     );
 
     // The outer 32 bits at each end feed the termination rows, which hold no config. They

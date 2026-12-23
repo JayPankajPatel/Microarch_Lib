@@ -2,7 +2,9 @@
 // Loads the fabric's bitstream over SPI (mode 0, MSB first, 32-bit words, SCK <=
 // clk/4). Word format is FABulous's: FAB0FAB1, then per frame an address word and
 // one word per row (last row first), then an address word with bit 20 set.
-// That last word raises `done`, and the loader ignores the pins until rst_n.
+// That last word raises `done`, and the loader ignores the pins until rst_n. Its low bits
+// are settings for the recorder. FAB0FABD in place of the header asks for its memory,
+// until CS_n rises.
 module spi_cfg #(
     parameter integer ROWS = 2,
     parameter integer COLS = 6
@@ -12,6 +14,10 @@ module spi_cfg #(
     input  wire               cs_n, sck, mosi,
     output wire               done,
     output wire               synced,  // header seen
+    output wire               dump,    // for one clock: send the recorder's memory
+    output wire               tick,    // for one clock: a bit was taken from the pins
+    output wire               idle,    // CS_n is high
+    output wire [8:0]         settings,  // valid while done
     output wire [ROWS*32-1:0] frame_data,
     output wire [COLS*20-1:0] frame_strobe
 );
@@ -81,6 +87,10 @@ module spi_cfg #(
 
     assign done = (r.state == DONE);
     assign synced = (r.state != HEADER);
+    assign dump = r.word && r.state == HEADER && sh == 32'hFAB0_FABD;
+    assign tick = bit_in;
+    assign idle = cs_s[1];
+    assign settings = addr[8:0];
     for (genvar i = 0; i < ROWS; i++) begin : gen_row
         assign frame_data[i*32+:32] = data[i];
     end

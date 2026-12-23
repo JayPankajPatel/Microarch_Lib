@@ -81,6 +81,8 @@ module spi_cfg_checker #(
     input logic                mosi,
     input logic                done,
     input logic                synced,
+    input logic                dump,
+    input logic [8:0]          settings,
     input logic [ROWS*32-1:0]  frame_data,
     input logic [COLS*20-1:0]  frame_strobe,
     // internals, for the induction only
@@ -136,6 +138,12 @@ module spi_cfg_checker #(
   // 4, 5. End word: bit 20 (ConfigFSM.v 58). Header: FAB0FAB1 (ConfigFSM.v 25, 51).
   `MA_ASSERT_SVA(DoneMeansEndWord, done == ended, clk, off)
   `MA_ASSERT_SVA(SyncedMeansHeader, synced == started, clk, off)
+  // Ours (recorder.sv): FAB0FABD before the header asks for the recorder's memory, and the
+  // low bits of the end word are its settings.
+  `MA_ASSERT_SVA(DumpMeansReadWord, dump == (full && !started && shift == 32'hFAB0_FABD), clk, off)
+  logic [8:0] f_settings;
+  always_ff @(posedge clk) if (full && !ended) f_settings <= shift[8:0];
+  `MA_ASSERT_SVA(SettingsFromEndWord, !done || settings == f_settings, clk, off)
   // 6, 7. Ours, ADR 0032: once loaded, the pins cannot change anything until reset.
   // Also in the clock in which rst_n goes low: reset does nothing before a clock edge (ADR 0035).
   `MA_ASSERT_SVA(DoneStays, f_first || !$past(rst_n && done) || done, clk, 1'b0)
@@ -208,7 +216,7 @@ endmodule : spi_cfg_checker
 
 bind spi_cfg spi_cfg_checker #(.ROWS(ROWS), .COLS(COLS)) u_chk (
     .clk(clk), .rst_n(rst_n), .cs_n(cs_n), .sck(sck), .mosi(mosi),
-    .done(done), .synced(synced), .frame_data(frame_data), .frame_strobe(frame_strobe),
+    .done(done), .synced(synced), .dump(dump), .settings(settings), .frame_data(frame_data), .frame_strobe(frame_strobe),
     .state(r.state), .row(5'(r.row)), .bits(r.bits), .word(r.word), .fire(r.fire),
     .strobe(r.strobe), .sh(sh), .held_addr(addr), .sck_s(sck_s), .cs_s(cs_s), .mosi_s(mosi_s)
 );

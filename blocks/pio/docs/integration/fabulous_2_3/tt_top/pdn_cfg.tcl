@@ -80,6 +80,45 @@ proc pdngen {args} {
         odb::dbSBox_create $wire $m4 $x0 [expr {$y0 - $bar}] $x1 [expr {$lo + $in}] STRIPE
         odb::dbSBox_create $wire $m4 $x0 [expr {$hi - $in}] $x1 [expr {$y1 + $bar}] STRIPE
     }
+    # SRAMs: carry their VDD and VSS straps down to the bars, and join VDD to VDDARRAY.
+    set via {}
+    foreach net [list $::env(VDD_NET) $::env(GND_NET)] {
+        foreach b [[lindex [[$block findNet $net] getSWires] 0] getWires] {
+            # on this supply's bar, not on a cell rail
+            set bar_y [expr {$y1 + ($net eq $::env(VDD_NET) ? 6 : 14.5) * $u}]
+            if { ![$b isVia] || abs(([$b yMin] + [$b yMax]) / 2 - $bar_y) > 0.5 * $u } { continue }
+            set v [$b getBlockVia]
+            if { $v ne "NULL" && [[$v getTopLayer] getName] eq "Metal4" && [[$v getBottomLayer] getName] eq "Metal3" && [$b xMax] - [$b xMin] < 2 * $u } {
+                dict set via $net [list $v [expr {([$b yMin] + [$b yMax]) / 2}]]
+            }
+        }
+    }
+    puts "SRAM strap vias: $via"
+    set skipped 0; set done 0
+    foreach inst [$block getInsts] {
+        if { ![string match RM_IHP* [[$inst getMaster] getName]] } { continue }
+        set ox [[$inst getBBox] xMin]; set oy [[$inst getBBox] yMin]
+        foreach {pin net} [list VDD! $::env(VDD_NET) VSS! $::env(GND_NET)] {
+            set wire [lindex [[$block findNet $net] getSWires] 0]
+            set joined 0
+            lassign [dict get $via $net] v vy
+            foreach mpin [[[$inst getMaster] findMTerm $pin] getMPins] { foreach g [$mpin getGeometry] {
+                if { [[$g getTechLayer] getName] ne "Metal4" } { continue }
+                set a [expr {$ox + [$g xMin]}]; set b [expr {$ox + [$g xMax]}]
+                if { $pin eq "VDD!" && [$g yMax] < 40 * $u } {
+                    odb::dbSBox_create $wire $m4 $a [expr {$oy + 29 * $u}] $b [expr {$oy + 39 * $u}] STRIPE
+                }
+                set clash 0
+                foreach {n x0 x1 lo hi} $::pio_straps { if { $x0 < $b + 0.5 * $u && $x1 > $a - 0.5 * $u } { set clash 1 } }  ;# either supply: too close is a spacing error, overlapping doubles the vias
+                if { $clash } { incr skipped; continue }
+                odb::dbSBox_create $wire $m4 $a [expr {$vy - 3 * $u}] $b [expr {$oy + $in}] STRIPE
+                odb::dbSBox_create $wire $v [expr {($a + $b) / 2}] $vy STRIPE
+                incr done; incr joined
+            } }
+            puts "[$inst getName] $pin: $joined straps to the $net bar at y = [expr {$vy / double($u)}]"
+        }
+    }
+    puts "SRAM straps joined to the bars: $done, left out next to a fabric strap: $skipped"
     # Only the wide straps are pins of the chip.
     foreach net [list $::env(VDD_NET) $::env(GND_NET)] {
         foreach bterm [[$block findNet $net] getBTerms] {

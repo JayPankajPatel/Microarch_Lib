@@ -55,9 +55,13 @@ class ChipTB(TinyTapeoutTB):
         assert int(self.dut.uio_oe.value) == 0, "PIO pin driven before the end word"
         assert int(self.dut.uo_out.value) & 0xFE == 0, "pad high before the end word"
 
-    async def load(self, design: str) -> None:
-        """Shift a bitstream in at SCK = clk/4, checking that the outputs stay off."""
+    async def load(self, design: str, settings: int = 0) -> None:
+        """Shift a bitstream in at SCK = clk/4, checking that the outputs stay off.
+
+        ``settings`` are the recorder's bits of the last word.
+        """
         words = bitstream(design, blank_first=ChipTB.used)
+        words[-1] |= settings
         ChipTB.used = True
         for k, word in enumerate(words):
             for i in range(31, -1, -1):

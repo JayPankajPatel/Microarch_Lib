@@ -1,0 +1,30 @@
+[tasks]
+prove
+cover
+full
+
+[options]
+prove: mode prove
+prove: depth 12
+cover: mode cover
+cover: depth 16
+full: mode cover
+full: depth 275
+
+[engines]
+prove: smtbmc z3
+cover: smtbmc z3
+full: smtbmc --unroll z3
+
+[script]
+prove: read_slang -D FORMAL -Icommon/rtl recorder.sv recorder_bind.sv --top recorder
+cover: read_slang -D FORMAL -Icommon/rtl recorder.sv recorder_bind.sv --top recorder
+full: read_slang -D FORMAL -D COVER_FULL -Icommon/rtl recorder.sv recorder_bind.sv --top recorder
+prep -top recorder
+# A missing bind file is silent; this turns it into an ERROR (ADR 0025). 17 asserts and 5 covers.
+select -assert-count 22 t:$check */u_rec_chk.* %i
+
+[files]
+blocks/pio/rtl/recorder.sv
+blocks/pio/verif/formal/test_recorder/recorder_bind.sv
+common/rtl common/rtl

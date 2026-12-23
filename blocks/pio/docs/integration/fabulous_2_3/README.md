@@ -142,12 +142,22 @@ Nothing on the chip is defined until the first clock edge with `rst_n` low.
 
 The fabric's flip-flops have no start value, unlike an FPGA's. Use pad 0 as an active-low reset for every register that needs one. An FPGA prototype hides a missing reset.
 
+If another device may drive a PIO pin too (wrong bitstream, wrong wiring), put a resistor of a few hundred ohms in series with the pin: the chip cannot know, and two drivers on one wire fight. Mind bus speed and I2C's low level when choosing it.
+
 Loading a design over another one: halfway through, old and new routing can join into an oscillating loop until the load is complete. Writing zeros to all frames first, in the same stream (`cocotb/test_chip.py`, `blank_first`), avoids it for the first five bridges but causes one for `spi_to_can`, so it is no guarantee. The outputs are off meanwhile, but it draws current and hangs a simulation.
+
+### Recorder
+
+A recorder with 512 bytes of memory watches the PIO pins while a design runs (ADR 0039, `blocks/pio/rtl/recorder.sv`). It keeps the last 255 entries, or freezes around a trigger.
+
+- Settings are bits 8 to 0 of the bitstream's last word; `settings()` in `blocks/pio/sw/snapshot.py` makes them. 0 records the pins without a trigger.
+- To read: reset the chip, send FAB0FABD on the loader's pins and keep clocking. `uo_out[1]` gives 4096 bits, the first one before the first extra rising edge of `SCK`. `CS_n` high ends the read. `snapshot.py` decodes them.
+- With bit 0 set, the loaded design sends 4 bits at a time instead: `uo_out[3:0]` data, `[4]` strobe, `[5]` trigger.
 
 - `gen_top.py <project>` writes `tt_um_pio_fabric.v` from the project's `eFPGA_top.v`; `spi_cfg.sv` is the loader.
 - `run_sim.sh <build of bridges/run.sh>`: the bridge checks through the chip pins, on RTL. `run_gates.sh`: the same on the post-layout netlists.
 - `cocotb/`: whole-chip tests with published UART, SPI, I2C and CAN models (ADR 0034). `pixi run -e chip make -C <this dir>/tt_top/cocotb BUILD=<build of bridges/run.sh>`; add `COCOTB_TEST_MODULES=test_can` or `test_three` for the last two designs. `CHIP_SOURCES` runs them on the post-layout netlists.
-- `harden.sh <project> <work dir>`: the layout. The work dir needs `tt/` (tt-support-tools, branch `ihp-sg13cmos5l`), `template/` (ttihp-verilog-template, branch `cmos5l`) and `pdk/` (from tt-gds-action's `install_sg13cmos5l.sh`). Run it with `nix shell github:librelane/librelane/3.1.0.dev3`.
+- `harden.sh`: the layout, with Tiny Tapeout's own build (LibreLane 3.1.0rc1) in a folder made from their template. `config.json` holds the settings, `prepare_macros.py` copies the fabric and memory blocks into it.
 - `pdn_cfg.tcl`: the power grid.
 - `chip_sta.tcl`: timing with the real tiles. The flow itself sees the fabric as a black box, so its own report covers only the loader.
 
