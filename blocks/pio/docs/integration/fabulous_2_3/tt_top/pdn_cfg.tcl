@@ -1,4 +1,4 @@
-# Power grid of tt_um_pio_fabric. Tiny Tapeout reserves TopMetal1 and only accepts
+# Power grid of tt_um_jaypankajpatel_pio_fabric. Tiny Tapeout reserves TopMetal1 and only accepts
 # Metal4 power straps at least 2.1 um wide that run the whole height of the slot. The
 # fabric's own straps are 1 um, so they cannot be chip pins. Instead:
 #   - wide Metal4 straps beside the fabric are the chip's power pins;
@@ -24,6 +24,27 @@ foreach row [[ord::get_db_block] getRows] {
     set lo [um [$b yMin]]; set hi [um [$b yMax]]
     if { $hi <= $my0 + 0.01 || ($lo < $my1 + 24 && $hi > $my1) } { odb::dbRow_destroy $row }
 }
+
+# Cut the rows above the fabric between the chip's wide straps and the fabric's first and last
+# strap. Otherwise their thin Metal1 rails run parallel to the bars and carry up to 119% of the
+# current that Metal1 may (signoff/em.py). Both parts have straps of their own.
+proc cut_rows {from to} {
+    set block [ord::get_db_block]; set u [[ord::get_db_tech] getDbUnitsPerMicron]
+    foreach row [$block getRows] {
+        set b [$row getBBox]
+        if { [um [$b yMin]] < $::pio_top || [um [$b xMin]] >= $from || [um [$b xMax]] <= $to } { continue }
+        set site [$row getSite]; set w [$site getWidth]; set y [$b yMin]; set x0 [$b xMin]
+        set left [expr {int(($from * $u - $x0) / $w)}]
+        set skip [expr {int(ceil(($to * $u - $x0) / $w))}]
+        set name [$row getName]; set orient [$row getOrient]; set n [$row getSiteCount]
+        odb::dbRow_destroy $row
+        odb::dbRow_create $block ${name}_l $site $x0 $y $orient HORIZONTAL $left $w
+        odb::dbRow_create $block ${name}_r $site [expr {$x0 + $skip * $w}] $y $orient HORIZONTAL [expr {$n - $skip}] $w
+    }
+}
+set ::pio_top $my1
+cut_rows 40 45
+cut_rows [expr {$mx1 + 25}] [expr {$mx1 + 30}]
 
 proc strap {layer net center width origin} {
     add_pdn_stripe -grid top -layer $layer -nets $net -width $width \

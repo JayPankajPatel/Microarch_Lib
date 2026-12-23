@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Write tt_um_pio_fabric.v: the Tiny Tapeout top around a fabric macro.
+"""Write tt_um_jaypankajpatel_pio_fabric.v: the Tiny Tapeout top around a fabric macro.
 
-usage: gen_top.py <FABulous project> > tt_um_pio_fabric.v
+usage: gen_top.py <FABulous project> > tt_um_jaypankajpatel_pio_fabric.v
 Pin order is that of the generated eFPGA_top.v, so designs and testbenches made for
 eFPGA_top keep their pin numbers: O_top = ui_in, I_top = uo_out, PIO pins = uio.
 Pad 0 is also held low by the chip while it loads (automatic reset).
@@ -46,7 +46,7 @@ print(f"""`default_nettype none
 //
 // The fabric's flip-flops have no start value. Pad 0 is the design's active-low reset: the
 // chip holds it low until 16 clocks after the bitstream is complete, then ui_in[0] drives it.
-module tt_um_pio_fabric (
+module tt_um_jaypankajpatel_pio_fabric (
     input  wire [7:0] ui_in,
     output wire [7:0] uo_out,
     input  wire [7:0] uio_in,

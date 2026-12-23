@@ -1,5 +1,6 @@
 [environment]
-extra-paths = ["common/verif", "blocks/pio/sw", "blocks/pio/verif/model", "blocks/pio/docs/integration/fabulous_2_3/tt_top/cocotb"]
+extra-paths = ["common/verif", "blocks/pio/sw", "blocks/pio/verif/model", "blocks/pio/docs/integration/fabulous_2_3/tt_top/cocotb",
+    "blocks/pio/docs/integration/fabulous_2_3/tt_top"]
 python = ".pixi/envs/default"
 
 [analysis]

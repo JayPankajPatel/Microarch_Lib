@@ -13,7 +13,7 @@ module eFPGA_top (
 );
     reg cs_n = 1'b1, sck = 1'b0, mosi = 1'b0, loading = 1'b1, seen = 1'b0;
     wire [7:0] ui = loading ? {mosi, sck, cs_n, O_top[4:0]} : O_top;
-    tt_um_pio_fabric chip (
+    tt_um_jaypankajpatel_pio_fabric chip (
         .ui_in(ui), .uo_out(I_top), .uio_in(pin_in), .uio_out(pin_out), .uio_oe(pin_oe),
         .ena(1'b1), .clk(CLK), .rst_n(resetn)
     );

@@ -1,7 +1,7 @@
 # Whole-chip timing with the real tiles (the flow sees the fabric as a black box):
 # loading the bitstream, and the paths between the chip pins and the PIOs.
 # env: P FABulous project, F the chip run's final/, LIB, CORNER, TCLK (ns), TILES
-set P $::env(P); set F $::env(F); set T $::env(TCLK); set top tt_um_pio_fabric
+set P $::env(P); set F $::env(F); set T $::env(TCLK); set top tt_um_jaypankajpatel_pio_fabric
 read_liberty $::env(LIB)/sg13cmos5l_stdcell_$::env(CORNER).lib
 foreach t $::env(TILES) { read_verilog $P/Tile/$t/macro/final_views/nl/$t.nl.v }
 read_verilog $P/Fabric/macro/final_views/nl/eFPGA.nl.v

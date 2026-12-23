@@ -144,7 +144,31 @@ The fabric's flip-flops have no start value, unlike an FPGA's. Use pad 0 as an a
 
 If another device may drive a PIO pin too (wrong bitstream, wrong wiring), put a resistor of a few hundred ohms in series with the pin: the chip cannot know, and two drivers on one wire fight. Mind bus speed and I2C's low level when choosing it.
 
-Loading a design over another one: halfway through, old and new routing can join into an oscillating loop until the load is complete. Writing zeros to all frames first, in the same stream (`cocotb/test_chip.py`, `blank_first`), avoids it for the first five bridges but causes one for `spi_to_can`, so it is no guarantee. The outputs are off meanwhile, but it draws current and hangs a simulation.
+#### Swapping designs
+
+A reset keeps the old configuration in the fabric's latches, so a second design is written over the first. A plain load can then close a combinational loop that oscillates until the load is complete (18 of the 49 swaps between our designs). Do this instead (ADR 0041):
+
+1. On the host: `safe_reload.py <project>/.FABulous/bitStreamSpec.bin old.hex new.hex swap.hex`. It orders the writes so that no loop can oscillate (49 of 49 swaps pass).
+2. Keep the clock running and pull `rst_n` low for at least one clock edge: all pins turn off.
+3. Release `rst_n` and send `swap.hex` like any bitstream: 1,014 words, 2.6 ms at 50 MHz.
+
+- A power cycle is not needed and is no safer: the latches come up with unknown values.
+- After power-up, send the plain bitstream. A loop may exist until it is complete, about 1 ms. No pin shows it: all are off and the design is in reset until the end word, which is proven for every bitstream. The extra supply current was not measured.
+
+#### Clock and pads
+
+Run the chip at **50 MHz** (ADR 0042): `tt.clock_project_PWM(50_000_000)` on the demo board, an exact half of a 100 MHz system clock. Do not use 60 MHz: six of the seven designs do not meet it in the slow corner.
+
+The competition's FAQ estimates 10 ns for the round trip through mux and pads. `tt_tb.v` can add such a delay (`PAD_NS`, and `PAD_NS_HIGH` for pins 4 to 7). On RTL, output to input:
+
+| Path | Works up to | Fails at |
+|---|---|---|
+| all chip tests, every pin | 10 ns (20 of 20 tests) | |
+| SPI at clk/8 (6.25 MHz): chip, pads and the SPI device's own delay together | 40 ns | 41 ns |
+| CAN 500 kbit/s: RXD against TXD | 1,550 ns | 1,600 ns |
+| CAN 1 Mbit/s at 40 MHz: RXD against TXD | 750 ns, not tried further | |
+
+So with 10 ns in the pads and 4 ns from the flip-flop to the pin (slow corner), an SPI device may take about 26 ns to answer. A CAN transceiver's loop delay is typically up to 250 ns. Not done: gate simulation with SDF delays; no measured pad numbers exist for this process yet.
 
 ### Recorder
 
@@ -154,11 +178,19 @@ A recorder with 512 bytes of memory watches the PIO pins while a design runs (AD
 - To read: reset the chip, send FAB0FABD on the loader's pins and keep clocking. `uo_out[1]` gives 4096 bits, the first one before the first extra rising edge of `SCK`. `CS_n` high ends the read. `snapshot.py` decodes them.
 - With bit 0 set, the loaded design sends 4 bits at a time instead: `uo_out[3:0]` data, `[4]` strobe, `[5]` trigger.
 
-- `gen_top.py <project>` writes `tt_um_pio_fabric.v` from the project's `eFPGA_top.v`; `spi_cfg.sv` is the loader.
+- `gen_top.py <project>` writes `tt_um_jaypankajpatel_pio_fabric.v` from the project's `eFPGA_top.v`; `spi_cfg.sv` is the loader.
 - `run_sim.sh <build of bridges/run.sh>`: the bridge checks through the chip pins, on RTL. `run_gates.sh`: the same on the post-layout netlists.
 - `cocotb/`: whole-chip tests with published UART, SPI, I2C and CAN models (ADR 0034). `pixi run -e chip make -C <this dir>/tt_top/cocotb BUILD=<build of bridges/run.sh>`; add `COCOTB_TEST_MODULES=test_can` or `test_three` for the last two designs. `CHIP_SOURCES` runs them on the post-layout netlists.
 - `harden.sh`: the layout, with Tiny Tapeout's own build (LibreLane 3.1.0rc1) in a folder made from their template. `config.json` holds the settings, `prepare_macros.py` copies the fabric and memory blocks into it.
 - `pdn_cfg.tcl`: the power grid.
 - `chip_sta.tcl`: timing with the real tiles. The flow itself sees the fabric as a black box, so its own report covers only the loader.
 
-Not covered: gate simulation with real delays, supply drop through the bars (hand estimate only), and Tiny Tapeout's own GitHub build.
+- `signoff/`: power and ground traced through the GDS (`power_net.py`), supply drop with the fabric as a load (`ir_chip.tcl`), current density (`em.py`). Results in ADR 0032.
+
+#### Submission build
+
+Start from [ttihp-verilog-template](https://github.com/TinyTapeout/ttihp-verilog-template), branch `main`, which targets CMOS5L (the old `cmos5l` branch is no longer needed). Its workflow uses `TinyTapeout/tt-gds-action@ttihp27a`. The fabric and the memories go in as macros, so the normal action builds the chip and the custom GDS action is not needed: the build takes minutes, far from GitHub's 6-hour limit.
+
+Rehearsed locally on 2026-12-23 with the versions of that day (LibreLane 3.1.0, `tt-support-tools` `18d8371`): the build passes, precheck 10 of 10, 14 tests pass on the netlist (one more is skipped there: it looks at an RTL signal).
+
+Not covered: the build on GitHub itself, gate simulation with real delays, dynamic supply drop.

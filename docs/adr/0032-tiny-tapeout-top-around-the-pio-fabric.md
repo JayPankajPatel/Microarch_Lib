@@ -58,3 +58,24 @@ Files and commands: `blocks/pio/docs/integration/fabulous_2_3/tt_top/`. Run 2026
 - Whole-chip timing with the tiles' real netlists and wires, slow corner, 50 MHz:
   configuration data reaches the last latch 8.9 ns after the write; the latches close
   after 60 ns.
+
+### Update, 2026-12-23: power sign-off, measured
+
+Replaces the hand estimate and "not checked" above. Layout of `feature/pio-recorder` (ADR 0039),
+LibreLane 3.1.0, Tiny Tapeout tools `18d8371`. Load: fabric 14.5 mW (fast corner, a fifth of all
+signals toggling per clock at 50 MHz), 1 mW per memory. Scripts in `tt_top/signoff/`.
+
+| Check | Result |
+|---|---|
+| Metal4 of `eFPGA.gds` in the gap opened in the LEF (x 16.610 to 18.030, both corners) | none; the whole original blockage is empty in the GDS |
+| Power traced through the drawn metal of the merged GDS (`power_net.py`) | all 252 fabric and 112 memory power pins and 37,502 cell rails on their net; no short. With the Metal3 bars removed, the memories' 112 pins show as open |
+| OpenROAD `analyze_power_grid`, connectivity | all shapes connected on `VPWR` and `VGND` |
+| Supply drop up to the macros' pins | 10.0 mV on one net, 9.7 mV on the other, 0.8% of 1.2 V each |
+| Inside the fabric (1 um straps, 549 um long) | about 3 to 5 mV more, calculated, not simulated |
+| Highest DC current density, of the limit in the PDK's tech LEF | Metal1 24%, Metal3 47%, Metal4 84%, Via3 about 12% per cut |
+| KLayout DRC on the merged GDS, LVS | clean |
+
+- LibreLane's own report gives 0.7 mV, because the fabric has no power model there.
+- The first layout failed the current check: cell rows above the fabric ran beside the bars, and
+  their Metal1 rails carried up to 119% of the limit. `pdn_cfg.tcl` now cuts those rows.
+- Not checked: AC and peak current, dynamic (transient) drop, current inside the tiles.

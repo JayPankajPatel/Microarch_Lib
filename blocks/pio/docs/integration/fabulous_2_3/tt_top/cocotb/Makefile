@@ -15,10 +15,10 @@ COCOTB_TEST_MODULES ?= test_chip
 # COMPILE_ARGS=-gno-specify (see ../run_gates.sh).
 SRAM_VERILOG ?= $(PDK_ROOT)/ihp-sg13cmos5l/libs.ref/sg13cmos5l_sram/verilog
 SRAM := $(SRAM_VERILOG)/RM_IHPSG13_1P_core_behavioral_bm_bist.v $(SRAM_VERILOG)/RM_IHPSG13_1P_256x8_c3_bm_bist.v
-CHIP_SOURCES ?= $(TT_TOP)/spi_cfg.sv $(TT_TOP)/tt_um_pio_fabric.v \
+CHIP_SOURCES ?= $(TT_TOP)/spi_cfg.sv $(TT_TOP)/tt_um_jaypankajpatel_pio_fabric.v \
   $(GIT_TOP)/blocks/pio/rtl/recorder.sv $(TT_TOP)/recorder_ram.v $(SRAM) \
   $(shell find -L $(BUILD)/fabric -name '*.v' -not -name eFPGA_top.v)
 VERILOG_SOURCES := $(GIT_TOP)/common/verif/tt_tb.v $(CHIP_SOURCES)
-override COMPILE_ARGS += -g2012 -DFUNCTIONAL -DTT_CHIP=tt_um_pio_fabric
+override COMPILE_ARGS += -g2012 -DFUNCTIONAL -DTT_CHIP=tt_um_jaypankajpatel_pio_fabric
 export PYTHONPATH := $(GIT_TOP)/common/verif:$(GIT_TOP)/blocks/pio/sw:$(PYTHONPATH)
 include $(shell cocotb-config --makefiles)/Makefile.sim

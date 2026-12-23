@@ -1,0 +1,49 @@
+# start bit lasts 4 ticks instead of 8
+blocks/pio/docs/integration/fabulous_2_3/bridges/pio_programs.vh
+- 029c10257809c0827a30811801
++ 029c10257808c0827a30811801
+
+# stop bit is cut to one tick
+blocks/pio/docs/integration/fabulous_2_3/bridges/pio_programs.vh
+- 029c10257809c0827a30811801
++ 028010257809c0827a30811801
+
+# no start bit: the line stays high
+blocks/pio/docs/integration/fabulous_2_3/bridges/pio_programs.vh
+- 029c10257809c0827a30811801
++ 029c10257809c1827a30811801
+
+# sends 7 data bits
+blocks/pio/docs/integration/fabulous_2_3/bridges/pio_programs.vh
+- 029c10257809c0827a30811801
++ 029c10257809c0826a30811801
+
+# data bits one tick too long
+blocks/pio/docs/integration/fabulous_2_3/bridges/pio_programs.vh
+- 029c10257809c0827a30811801
++ 029c10257c09c0827a30811801
+
+# sends the high bit first
+blocks/pio/docs/integration/fabulous_2_3/bridges/pio_programs.vh
+- `define UART_TX_MAP 16'h3000
++ `define UART_TX_MAP 16'h1000
+
+# line driven low before the first byte
+blocks/pio/docs/integration/fabulous_2_3/bridges/pio_programs.vh
+- 029c10257809c0827a30811801
++ 029c10257809c0827a30811800
+
+# takes a word although none is offered
+blocks/pio/rtl/pio_core.sv
+- else if (ins.arg[4]) stall = 1'b1;
++ else if (ins.arg[4]) stall = 1'b0;
+
+# the shift register moves two bits
+blocks/pio/rtl/pio_core.sv
+- ex.osr = r.osr >> n;
++ ex.osr = r.osr >> (n + 4'd1);
+
+# the divider is ignored: twice the baud rate
+blocks/pio/rtl/pio_core.sv
+- assign tick = (r.div_cnt == '0);
++ assign tick = 1'b1;

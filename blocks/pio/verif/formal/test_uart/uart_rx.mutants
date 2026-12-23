@@ -1,0 +1,49 @@
+# samples most of a bit too late
+blocks/pio/docs/integration/fabulous_2_3/bridges/pio_programs.vh
+- 0a10024580e409e7200220
++ 0a10024580fc09e7200220
+
+# receives 7 bits
+blocks/pio/docs/integration/fabulous_2_3/bridges/pio_programs.vh
+- 0a10024580e409e7200220
++ 0a10024580e409e6200220
+
+# bits one tick too long
+blocks/pio/docs/integration/fabulous_2_3/bridges/pio_programs.vh
+- 0a10024580e409e7200220
++ 0a100245c0e409e7200220
+
+# does not wait for the start bit
+blocks/pio/docs/integration/fabulous_2_3/bridges/pio_programs.vh
+- 0a10024580e409e7200220
++ 0a10024580e409e7e00220
+
+# first bit received is the high one
+blocks/pio/docs/integration/fabulous_2_3/bridges/pio_programs.vh
+- `define UART_RX_MAP 16'h3000
++ `define UART_RX_MAP 16'h2000
+
+# listens to the wrong pin
+blocks/pio/rtl/pio_core.sv
+- rin.sync1 = pin_in;
++ rin.sync1 = {pin_in[0], pin_in[3:1]};
+
+# high half sent before the low one
+blocks/pio/rtl/pio_core.sv
+- ex.rx_hold = r.isr;
++ ex.rx_hold = {r.isr[8], r.isr[3:0], r.isr[7:4]};
+
+# the second half repeats the first
+blocks/pio/rtl/pio_core.sv
+- rin.rx_hold = r.rx_hold >> RX_W;
++ rin.rx_hold = r.rx_hold;
+
+# three halves for a byte
+blocks/pio/rtl/pio_core.sv
+- BEAT_W'((32'(r.isr_cnt) + RX_W - 1) / RX_W);
++ BEAT_W'((32'(r.isr_cnt) + RX_W) / RX_W);
+
+# samples half a bit too early: the start bit is taken for data
+blocks/pio/docs/integration/fabulous_2_3/bridges/pio_programs.vh
+- 0a10024580e409e7200220
++ 0a10024580e408e7200220

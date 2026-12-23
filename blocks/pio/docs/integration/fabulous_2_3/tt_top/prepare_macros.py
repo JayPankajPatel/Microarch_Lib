@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Copy the macros of tt_um_pio_fabric into a Tiny Tapeout project and open two blockages.
+"""Copy the macros of tt_um_jaypankajpatel_pio_fabric into a Tiny Tapeout project and open two blockages.
 
 usage: prepare_macros.py <Fabric/macro/final_views> <PDK libs.ref/sg13cmos5l_sram> <project>/macros
 """

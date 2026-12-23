@@ -46,3 +46,5 @@ To add a new one: copy `template.md` (base format is [MADR](https://adr.github.i
 | [0038](0038-third-protocol-from-logic-cells.md) | UART, SPI and I2C at once: the UART is built from logic cells, because more PIOs would cost the cells CAN needs | Proposed |
 | [0039](0039-traffic-recorder-in-the-empty-strip.md) | A traffic recorder with 512 bytes of memory fills the strip above the fabric, instead of a processor or analog parts | Proposed |
 | [0040](0040-enable-alone-turns-a-pin-off.md) | Reset turns a PIO pin off by its enable alone; gating the value too let a high pin pulse low | Proposed |
+| [0041](0041-reload-order-that-cannot-oscillate.md) | Designs are swapped in an order in which no half-loaded table is visible and nothing inverts while the routing is mixed, so no loop can oscillate | Proposed |
+| [0042](0042-demo-board-clock-50-mhz.md) | The demo board clocks the chip at 50 MHz, exactly half of a 100 MHz system clock | Accepted |

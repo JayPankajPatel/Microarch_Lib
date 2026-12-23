@@ -6,7 +6,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 cd "$1"
 fab=$(find fabric -name '*.v' -not -name eFPGA_top.v)
 iverilog -g2012 -DTT_TOP -s bridge_tb -o tb_tt.vvp $fab "$here"/spi_cfg.sv \
-  "$here"/tt_um_pio_fabric.v "$here"/as_efpga_top.v "$here"/../bridges/bridge_tb.v 2> >(grep -v sorry >&2)
+  "$here"/tt_um_jaypankajpatel_pio_fabric.v "$here"/as_efpga_top.v "$here"/../bridges/bridge_tb.v 2> >(grep -v sorry >&2)
 {
 vvp tb_tt.vvp +mode=0 +n=100 +bitstream_hex=uart_to_spi.hex
 vvp tb_tt.vvp +mode=1 +n=100 +bitstream_hex=spi_to_uart.hex

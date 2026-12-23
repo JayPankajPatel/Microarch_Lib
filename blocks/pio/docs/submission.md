@@ -1,0 +1,92 @@
+# PIO FPGA fabric: a chip that is reprogrammed for each protocol
+
+Entry for Jane Street's Protocol Emulator ASIC competition: IHP CMOS5L, Tiny Tapeout 8x4 slot. Everything here is simulation, proof and layout; there is no silicon yet.
+
+## What it is
+
+![The fabric: logic tiles, PIO tiles, loader and recorder strip](figures/fabric.svg)
+
+An FPGA whose fabric has programmable I/O engines (PIOs) as hard blocks, next to lookup tables. To our knowledge no other FPGA fabric does.
+
+- **64 logic cells:** a 4-input lookup table and a flip-flop each.
+- **2 PIOs:** each runs its own program of up to 16 instructions, held in the bitstream, on 4 pins.
+- **A bitstream loader** over SPI. All pins stay off until the bitstream is complete.
+- **A recorder** with 512 bytes of memory that watches the PIO pins and freezes around a trigger. (The figure predates it: it sits in the strip above the fabric.)
+
+**Why both.** A processor shares one instruction stream between all protocols. Lookup tables alone run in parallel, but there are only 64, and a complete CAN controller (OpenCores) needs about 2,500. A PIO does the timing, shifting and pin control of a serial protocol in one tile. The logic cells then do what a PIO cannot, such as CRC and arbitration. That is how a CAN transmitter fits in 58 cells.
+
+## Protocols shown
+
+| Design | Protocols | Logic cells of 64 | Slow-corner limit |
+|---|---|---|---|
+| `spi_to_can` | SPI memory to CAN 2.0A at 500 kbit/s, transmit only, with arbitration and ACK | 58 | 61 MHz |
+| `three_protocols` | UART (both directions), SPI and I2C, all at the same time | 54 | 57 MHz |
+| `uart_to_spi`, `spi_to_uart` | UART, SPI mode 0 | 6, 12 (+ 3 to 5) | 59, 57 MHz |
+| `uart_to_i2c`, `i2c_to_uart` | UART, I2C with clock stretching and repeated START | 15, 15 (+ 3 to 5) | 58, 58 MHz |
+| `i2c_to_spi` | I2C, SPI mode 0 | 28 (+ 3 to 5) | 55 MHz |
+
+SPI modes 1 to 3 have PIO programs too. They are tested on the PIO itself, not in a design on the fabric. The designs run at 50 MHz; CAN reaches 1 Mbit/s at 40 MHz with another bitstream. "+ 3 to 5" are cells that only supply constants.
+
+Not done: receiving CAN, CAN error frames, USB, Ethernet.
+
+## Pins
+
+All I/O is 3.3 V on the demo board. Until a bitstream is complete, only the loader's pins and `uo_out[1:0]` are used.
+
+| Pin | Loading | With a design |
+|---|---|---|
+| `rst_n` | low for one clock edge or more: everything off, ready to load | the same |
+| `ui_in[0]` | | the design's reset, active low |
+| `ui_in[4:1]` | | general inputs 1 to 4 |
+| `ui_in[5]`, `[6]`, `[7]` | `CS_n`, `SCK`, `MOSI` | general inputs 5 to 7 |
+| `uo_out[0]` | header recognized | general output 0 |
+| `uo_out[1]` | the recording, during a read | general output 1 |
+| `uo_out[7:2]` | low | general outputs 2 to 7 |
+| `uio[3:0]` | off | PIO, row 2 |
+| `uio[7:4]` | off | PIO, row 1 |
+
+| Design | `uio[3:0]` | `uio[7:4]` | General pins | Extra parts |
+|---|---|---|---|---|
+| `spi_to_can` | SCK, MOSI, MISO, CS_n | `[4]` TXD, `[5]` RXD | in 1 `go`; out 2 `sent`, 3 busy | SPI memory; pull-up on MISO; CAN transceiver with 3.3 V logic; a second CAN node to acknowledge; 120 ohm at each end of the bus |
+| `three_protocols` | `[0]` SDA, `[1]` SCL | SCK, MOSI, MISO, CS_n | in 1 `en`, 2 UART in; out 2 no I2C answer, 3 UART out | I2C memory at address 0x50; pull-ups on SDA and SCL; SPI target; USB-UART adapter, 115,200 baud |
+| `uart_to_spi`, `spi_to_uart` | SCK, MOSI, MISO, CS_n | `[4]` UART | in 1 `en` | SPI target; pull-up on MISO |
+| `uart_to_i2c`, `i2c_to_uart` | `[0]` SDA, `[1]` SCL | `[4]` UART | in 1 `en` | I2C memory at address 0x50, pull-ups |
+
+`uio[3:0]` lists pins 0, 1, 2, 3 in that order, `uio[7:4]` pins 4, 5, 6, 7. Put a resistor in series with a pin that another device might drive as well. No Pmod is required.
+
+## Loading a bitstream from the RP2350
+
+1. Start the clock: 50 MHz, `tt.clock_project_PWM(50_000_000)` in Tiny Tapeout's MicroPython.
+2. Hold `rst_n` low for at least one clock edge, with `CS_n` high.
+3. Release `rst_n`, pull `CS_n` low.
+4. Send the `.hex` file's bytes in order: SPI mode 0, most significant bit first, at most 12.5 MHz. The first design takes 366 words, about 1 ms.
+5. `uo_out[0]` goes high after the header. After the last word the design starts: the chip holds its reset for 16 clocks, then `ui_in[0]` controls it. Keep that high.
+6. To change to another design, make a swap file first: `safe_reload.py` (ADR 0041). Then start again at step 2.
+
+![Reset at power-up and while a design runs](waveforms/chip_reset.svg)
+![The header and one frame](waveforms/chip_load.svg)
+![The end word starts the design](waveforms/chip_start.svg)
+
+## Verification
+
+| Level | What is checked | Result |
+|---|---|---|
+| Instruction set | Python model of the PIO runs all programs against bus models | `verif/model/tests` pass |
+| PIO RTL | in lockstep with that model on every clock: UART, SPI modes 0 to 3, I2C, random programs | 9 of 9 |
+| PIO netlist | the same tests on the netlist from another Verilog frontend (Yosys) | 9 of 9 |
+| Loader | proven to write the fabric exactly as FABulous's own logic does, for any bitstream | proven, 24 of 24 injected bugs noticed |
+| Chip | proven for every bitstream and design: pins off until loaded, reset, no write once loaded | proven, 31 of 31 |
+| Recorder | proven: order, freeze, one entry per change | proven, 19 of 19 |
+| PIO UART | proven against OpenTitan's receiver and transmitter, any data, any gap | proven, 20 of 20 |
+| Whole chip, RTL | bitstreams loaded through the pins; UART, SPI, I2C and CAN partners from published packages | 21 of 21 |
+| Whole chip, after layout | the same for CAN, three protocols, recorder and pins, zero delay, unknown start values | 14 of 14 |
+| Pads | the same on RTL with 10 ns from output to input | 20 of 20 |
+| Layout | Tiny Tapeout's build and precheck, run locally; power traced in the GDS, supply drop, current density | clean, 10 of 10, 10 mV, at most 84% of the limit |
+
+**Not verified:** silicon, a real board or bus, simulation with real gate delays, and the build on GitHub (to be run before submission). An emulation of the fabric on a Kintex UltraScale+ card is built and meets timing, but has not been run on the card. No video exists yet.
+
+The reasons behind each decision are in [`docs/adr/`](../../../docs/adr/README.md), 0030 to 0042. How to rebuild everything: [`fabulous_2_3/README.md`](integration/fabulous_2_3/README.md). Instruction set: [design document](../../../docs/design-specs/2026-12-21-pio-design.md).
+
+## How AI was used
+
+See "AI-Assisted Development" in the [repository README](../../../README.md#ai-assisted-development).

@@ -121,7 +121,21 @@ instructions in `CLAUDE.md`). AI is used for:
 - code review and bug hunting
 - running and reporting verification across tools
 
-RTL architecture and design decisions are my own.
+RTL architecture and design decisions are my own, except in `blocks/pio/`:
+
+**The competition chip (`blocks/pio/`) was mostly written by AI.** Claude Code wrote the
+RTL (PIO, loader, recorder, chip top), the fabric's PIO tile, the user designs, the assembler
+and model, the tests, the formal properties, the layout scripts and the documentation, and ran
+the tools. My part:
+
+- the idea and the goal: my own FPGA fabric with a PIO as a logic element
+- the direction: which protocols, no processor, a recorder in the free area, all resets synchronous
+- review: I approved the formal properties of the recorder, the chip's outputs and the UART from
+  a plain-English list before they were written
+- questions that changed the design, such as the reset of every register
+
+Third-party parts are listed where they are used: FABulous (fabric generator and logic tile),
+OpenTitan's UART (reference in a proof only), IHP's cell library and memories.
 
 Every change is held to the same bar regardless of who drafted it:
 
@@ -132,4 +146,10 @@ Every change is held to the same bar regardless of who drafted it:
 
 ## License
 
-TBD.
+Copyright 2026 Jay Pankaj Patel. Licensed under the [Apache License 2.0](LICENSE).
+
+Copied files keep their own license, next to them, also Apache-2.0: FABulous's configuration
+logic (`blocks/pio/verif/formal/fabulous/`) and OpenTitan's UART (`blocks/pio/verif/formal/opentitan/`).
+
+The CAN tests use the Python package `cocotbext-can` 0.1.0, which states no license. It is a test
+dependency only: it is installed from PyPI, not copied here, and is no part of the chip (ADR 0037).

@@ -222,9 +222,10 @@ async def waits_for_a_busy_bus(dut):
         second = cocotb.start_soon(tb.peer.recv())
         await FallingEdge(dut.pad4)
         # After EOF come three bits of intermission. Ours does not follow the other node's bit
-        # phase, so it may start in the third, which CAN takes as a SOF. Not earlier.
+        # phase, so it may start in the third, which CAN takes as a SOF. Not earlier. Later is
+        # allowed: up to 3.3 bits without a delay on RXD, and up to one bit more with one.
         gaps.append((get_sim_time("ns") - ended) / BIT_NS)
-        assert 2.1 < gaps[-1] < 3.5
+        assert 2.1 < gaps[-1] < 4.5
         assert (await with_timeout(second, 1, "ms")).frame == mine
         await with_timeout(tb.wait_sent(), 1, "ms")
         tb.go(False)

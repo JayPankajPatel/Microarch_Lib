@@ -12,7 +12,7 @@
 //
 // The fabric's flip-flops have no start value. Pad 0 is the design's active-low reset: the
 // chip holds it low until 16 clocks after the bitstream is complete, then ui_in[0] drives it.
-module tt_um_pio_fabric (
+module tt_um_jaypankajpatel_pio_fabric (
     input  wire [7:0] ui_in,
     output wire [7:0] uo_out,
     input  wire [7:0] uio_in,

@@ -1,4 +1,4 @@
-// Formal rules for the whole chip (tt_top/tt_um_pio_fabric.v), seen from its pins and from
+// Formal rules for the whole chip (tt_top/tt_um_jaypankajpatel_pio_fabric.v), seen from its pins and from
 // the fabric's inputs. The fabric is replaced by efpga_free.v, whose outputs are free: the
 // rules hold for every bitstream and every user design. The only assumption is that rst_n is
 // low at the first clock edge. The recorder's memory is free as well (recorder_ram_free.v).
@@ -186,7 +186,7 @@ module tt_top_checker (
 `endif
 endmodule : tt_top_checker
 
-bind tt_um_pio_fabric tt_top_checker u_chip_chk (
+bind tt_um_jaypankajpatel_pio_fabric tt_top_checker u_chip_chk (
     .clk(clk), .rst_n(rst_n), .ui_in(ui_in), .uo_out(uo_out), .uio_out(uio_out),
     .uio_oe(uio_oe), .done(done), .synced(synced), .pad_out(pad_out), .pin_out(pin_out),
     .pin_oe(pin_oe), .pad_in(pad_in), .frame_strobe(frame_strobe),
