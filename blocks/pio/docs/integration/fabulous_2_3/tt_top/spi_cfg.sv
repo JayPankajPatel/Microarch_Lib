@@ -8,7 +8,7 @@ module spi_cfg #(
     parameter integer COLS = 6
 ) (
     input  wire               clk,
-    input  wire               rst_n,   // asynchronous assert
+    input  wire               rst_n,   // synchronous
     input  wire               cs_n, sck, mosi,
     output wire               done,
     output wire               synced,  // header seen
@@ -64,7 +64,7 @@ module spi_cfg #(
         end
     end
 
-    always_ff @(posedge clk or negedge rst_n)
+    always_ff @(posedge clk)
         if (!rst_n) r <= '0;
         else r <= rin;
 

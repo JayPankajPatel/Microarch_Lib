@@ -12,7 +12,7 @@ import random
 from pathlib import Path
 
 import cocotb
-from cocotb.triggers import FallingEdge
+from cocotb.triggers import FallingEdge, RisingEdge, Timer
 from cocotbext.i2c import I2cMemory
 from cocotbext.spi import SpiConfig
 from cocotbext.uart import UartSink, UartSource
@@ -164,3 +164,36 @@ async def reload_after_reset(dut):
     await tb.load("uart_to_spi")
     await tb.clocks(100)
     await check_uart_to_spi(tb, target, b"\x12\xed")
+
+
+def check_off(tb: ChipTB) -> None:
+    """Outputs off, and the design in reset unless the chip is still loaded."""
+    tb.assert_quiet()
+    chip = tb.dut.chip
+    assert int(chip.done.value) or not int(chip.pad_in.value) & 1, "not in reset"
+
+
+@cocotb.test()
+async def reset_works_at_any_length(dut):
+    """Outputs go off at the first clock edge, not before, and stay off after a one-edge reset."""
+    tb = ChipTB(dut)
+    await tb.begin()
+    for low_clocks in (1, 2, 3, 6):
+        await tb.load("uart_to_spi")
+        await tb.clocks(100)
+        enables = int(dut.uio_oe.value)
+        assert enables != 0, "design is not running"
+        dut.ui_in.value = tb.PADS | tb.CS_N
+        dut.rst_n.value = 0  # half a clock before the next rising edge
+        await Timer(1, "ns")
+        assert int(dut.uio_oe.value) == enables, "reset acted without a clock edge"
+        for clock in range(low_clocks + 8):
+            await RisingEdge(tb.clk)
+            await Timer(1, "ns")
+            check_off(tb)
+            if clock == low_clocks - 1:
+                dut.rst_n.value = 1
+                await Timer(1, "ns")
+                check_off(tb)
+        assert not int(dut.chip.done.value), "a short reset was missed"
+        await tb.clocks(4)

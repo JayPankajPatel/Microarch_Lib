@@ -91,7 +91,7 @@ Speeds are for the 6-column fabric. The first four also fit the 3-column one (16
 | `uo_out` | 0; bit 0 goes high once the header is seen | general pads out |
 | `uio` | off | PIO pins: row 2 on `[3:0]`, row 1 on `[7:4]` |
 
-To load: pulse `rst_n` low, then send the `bit_gen` file unchanged, SPI mode 0, MSB first. 366 words, about 1 ms at clk = 50 MHz.
+To load: hold `rst_n` low for at least one clock edge with the clock running, then send the `bit_gen` file unchanged, SPI mode 0, MSB first. 366 words, about 1 ms at clk = 50 MHz.
 
 The fabric's flip-flops have no start value, unlike an FPGA's. Use pad 0 as an active-low reset for every register that needs one. An FPGA prototype hides a missing reset.
 

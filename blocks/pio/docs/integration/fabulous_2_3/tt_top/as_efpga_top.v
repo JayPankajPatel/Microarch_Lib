@@ -46,9 +46,12 @@ module eFPGA_top (
         $display("bitstream complete after %0d words", words);
         loading = 1'b0;
     end
-    always @(negedge resetn) seen = 1'b1;  // nothing is defined before the first reset
-    always @(posedge CLK) if (seen && loading && !last && (pin_oe !== 8'h00 || I_top[7:1] !== 7'h00)) begin
-        $display("BAD: output on before the bitstream is complete"); $fatal;
+    // Nothing is defined before the first clock edge with resetn low; every later clock counts.
+    always @(negedge CLK) begin
+        if (seen && loading && !last && (pin_oe !== 8'h00 || I_top[7:1] !== 7'h00)) begin
+            $display("BAD: output on before the bitstream is complete"); $fatal;
+        end
+        if (!resetn) seen = 1'b1;
     end
 endmodule
 `default_nettype wire
