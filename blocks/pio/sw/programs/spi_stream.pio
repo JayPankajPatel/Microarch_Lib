@@ -1,0 +1,25 @@
+; SPI controller, mode 0, for reading a memory as an endless bit stream.
+; Pins: 0 = SCK (side-set), 1 = MOSI, 2 = MISO, 3 = CS_n.
+; Fabric word: tdata[10:3] = command byte; zeros follow it for as long as the burst runs.
+; Every bit read is pushed as one beat: bit 3 = data, bits 2:0 = its place in the byte (7
+; first). An unread beat stops SCK, so the reader sets the pace. The burst ends when the
+; fabric pulls `en` low for a clock, with rx_tready high to drop the beat that is waiting.
+.side_set
+.side_pin 0
+.out_base 1
+.in_base 2
+.set_base 3
+.set_count 1
+.out_shift left
+.in_shift left
+        set pins, 1             side 0      ; CS_n high (before driving it)
+        set pindirs, 0b1011     side 0
+        pull                    side 0
+        set pins, 0             side 0      ; CS_n low
+byte:   set x, 7                side 0
+bit:    out pins, 1             side 0 [3]  ; MOSI changes while SCK is low
+        in pins, 1              side 1
+        in x, 3                 side 1
+        push                    side 1
+        jmp x-- bit             side 1
+        jmp byte                side 0

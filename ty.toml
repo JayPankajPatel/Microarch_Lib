@@ -4,4 +4,4 @@ python = ".pixi/envs/default"
 
 [analysis]
 # Installed in the separate pixi environment `chip` only (ADR 0034).
-allowed-unresolved-imports = ["cocotbext.i2c.**", "cocotbext.spi.**", "cocotbext.uart.**", "cocotbext.i2c", "cocotbext.spi", "cocotbext.uart"]
+allowed-unresolved-imports = ["cocotbext.i2c.**", "cocotbext.spi.**", "cocotbext.can.**", "cocotbext.uart.**", "cocotbext.i2c", "cocotbext.spi", "cocotbext.uart"]

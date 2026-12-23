@@ -58,8 +58,9 @@ An edge tile that also carries the two pads of the old `E_IO` tile, so the fabri
 
 ## Bridges: SPI and I2C on the fabric
 
-`bridges/` has five user designs that join two protocols, one per PIO tile. The PIOs run the
-bus timing; the logic cells only hand over words and collect results.
+`bridges/` has seven user designs. The first five join two protocols, one per PIO tile: the PIOs do the
+protocols, and the logic cells only hand over words and collect results. In the last two the logic cells do
+what the PIOs cannot (below).
 
 | Design | What it does | Logic cells | Max clock, slow corner |
 |---|---|---|---|
@@ -68,8 +69,10 @@ bus timing; the logic cells only hand over words and collect results.
 | `uart_to_i2c` | each UART byte is written to I2C address 50 | 15 | 58 MHz |
 | `i2c_to_uart` | register read with repeated START, sent over UART | 15 | 58 MHz |
 | `i2c_to_spi` | register read, written to SPI; retries on a NACK (needs 8 pads) | 28 | 55 MHz |
+| `spi_to_can` | reads a frame from an SPI memory and sends it on a CAN bus (needs 8 pads) | 55 | 61 MHz |
+| `three_protocols` | UART, SPI and I2C at once, the UART made of logic cells (needs 8 pads) | 52 | 57 MHz |
 
-Speeds are for the 6-column fabric. The first four also fit the 3-column one (16 cells) at 56 to 65 MHz.
+Speeds are for the 6-column fabric. The counts are nextpnr's; the bitstream uses 3 to 5 more cells to supply constants (`spi_to_can`: 58 of 64). The first four also fit the 3-column one (16 cells) at 56 to 65 MHz.
 
 - `run.sh <project> <build>` builds the bitstreams and checks them on the fabric RTL. `run_gates.sh` repeats the checks on the hardened tiles' netlists.
 - `bridge_tb.v` models the UART, SPI target and I2C target from the pads, with random data and clock stretching. It checks the I2C edges against the Fast-mode (400 kHz) limits at a 50 MHz fabric clock.
@@ -78,6 +81,40 @@ Speeds are for the 6-column fabric. The first four also fit the 3-column one (16
 - Rule for one step counter per transaction: an engine pushes the result of word n before it pulls word n+1, so hold `tx_tvalid` low while a result is draining.
 - `uart_to_i2c` does not report a NACK, and `i2c_to_uart` does not report one on its second address byte: they were made to fit 16 cells.
 - To run them on real hardware, see `pio_fabric/` in the AS02MC04 card repo (`Alibaba-Card-Bringup`): the fabric emulated on a Kintex UltraScale+ and driven over PCIe.
+
+### CAN: PIO timing plus logic cells
+
+`spi_to_can` is a CAN 2.0A transmitter (ADR 0037). It repeats a frame until a node acknowledges it.
+
+| Part | Done by |
+|---|---|
+| CAN bit timing, sampling at 80% | PIO, `can_bit.pio` |
+| reading the SPI memory bit by bit, at the pace of the bus | PIO, `spi_stream.pio` |
+| CRC-15, bit stuffing, waiting for an idle bus, arbitration, ACK | logic cells |
+
+- Memory image from address 0: five 1 bits, SOF (0), 11-bit ID, three 0 bits (RTR, IDE, r0), 4-bit DLC (0 to 8), data. `image()` in `tt_top/cocotb/test_can.py` makes it.
+- Pads in: 0 = `rst_n`, 1 = `go`. Hold `go` until pad 2 (`sent`) rises; lower it before the next frame. Pad 3 is high while a frame is on the bus.
+- PIO pins: row 1 is TXD, RXD of a CAN transceiver; row 2 is SCK, MOSI, MISO, CS_n. MISO needs a pull-up.
+- 500 kbit/s at 50 MHz. 1 Mbit/s at 40 MHz with `CAN_DIV` 1 and `SPI_DIV` 0.
+- Whatever goes wrong (bus busy, arbitration lost, bit error, no ACK), it starts over: one rule instead of five.
+- After another node's frame it starts 2.2 to 3.3 bits after EOF, because it does not follow that node's bit phase. CAN takes a start in the third bit of the gap as valid.
+- Not done: receiving, error frames and error counters, 29-bit IDs, remote frames, hard synchronization to another node's SOF.
+
+### Three protocols at once
+
+`three_protocols` runs SPI and I2C on the PIOs and a full UART, both directions, in logic cells (ADR 0038). Two independent jobs run side by side:
+
+- UART in to SPI: each byte received is one SPI burst.
+- I2C to UART out: register FE at address 50 is read again and again, and each byte is sent.
+
+The I2C bus pauses while its byte goes out: the UART sends straight from the PIO's result register and has no buffer.
+
+| Pins | |
+|---|---|
+| Pads in 0, 1, 2 | `rst_n`, `en`, UART in (115200 baud at 50 MHz) |
+| Pads out 2, 3 | high while the I2C target does not answer its address, UART out |
+| PIO row 1 | SCK, MOSI, MISO, CS_n |
+| PIO row 2 | SDA, SCL (pull-ups) |
 
 ## Tiny Tapeout top
 
@@ -105,11 +142,11 @@ Nothing on the chip is defined until the first clock edge with `rst_n` low.
 
 The fabric's flip-flops have no start value, unlike an FPGA's. Use pad 0 as an active-low reset for every register that needs one. An FPGA prototype hides a missing reset.
 
-Loading a design over another one: write zeros to all frames first, in the same stream (`cocotb/test_chip.py`, `blank_first`). Without that, old and new routing can join into an oscillating loop until the load is complete. The outputs are off meanwhile, but it draws current and hangs a simulation.
+Loading a design over another one: halfway through, old and new routing can join into an oscillating loop until the load is complete. Writing zeros to all frames first, in the same stream (`cocotb/test_chip.py`, `blank_first`), avoids it for the first five bridges but causes one for `spi_to_can`, so it is no guarantee. The outputs are off meanwhile, but it draws current and hangs a simulation.
 
 - `gen_top.py <project>` writes `tt_um_pio_fabric.v` from the project's `eFPGA_top.v`; `spi_cfg.sv` is the loader.
 - `run_sim.sh <build of bridges/run.sh>`: the bridge checks through the chip pins, on RTL. `run_gates.sh`: the same on the post-layout netlists.
-- `cocotb/`: whole-chip tests with published UART, SPI and I2C models (ADR 0034). `pixi run -e chip make -C <this dir>/tt_top/cocotb BUILD=<build of bridges/run.sh>`.
+- `cocotb/`: whole-chip tests with published UART, SPI, I2C and CAN models (ADR 0034). `pixi run -e chip make -C <this dir>/tt_top/cocotb BUILD=<build of bridges/run.sh>`; add `COCOTB_TEST_MODULES=test_can` or `test_three` for the last two designs. `CHIP_SOURCES` runs them on the post-layout netlists.
 - `harden.sh <project> <work dir>`: the layout. The work dir needs `tt/` (tt-support-tools, branch `ihp-sg13cmos5l`), `template/` (ttihp-verilog-template, branch `cmos5l`) and `pdk/` (from tt-gds-action's `install_sg13cmos5l.sh`). Run it with `nix shell github:librelane/librelane/3.1.0.dev3`.
 - `pdn_cfg.tcl`: the power grid.
 - `chip_sta.tcl`: timing with the real tiles. The flow itself sees the fabric as a black box, so its own report covers only the loader.

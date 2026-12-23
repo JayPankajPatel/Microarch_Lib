@@ -176,6 +176,7 @@ environments:
       - pypi: https://files.pythonhosted.org/packages/38/16/50f27b7aadea0d1eb854a8c132ff80ed8797d37e56ffbcd1094b1354ec00/cocotbext_spi-0.6.2-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/40/d6/68dd5a83914bbcaf32b3165993f7955979916708cb0156d1e28231e18803/numpy-2.5.5-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/68/77/8f93ecbde1a4d11dfd460cd19a0c159f5487352e751fa87f5d78cc9db08e/contourpy-1.4.0-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl
+      - pypi: https://files.pythonhosted.org/packages/73/5b/5488f0e180c65eeb0efe56c3810cd745c30fe5149773bfecd094f18f5759/cocotbext_can-0.1.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/84/15/640e399579024a6875918839454025bb1d5f850bb70d96a11eabb644d11c/svgwrite-1.4.3-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/96/b2/5f331aaaa041a10e63e7bf171ab7002f2f8ee9c07f3a35f2907193d36e20/fonttools-4.69.1-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/a9/df/e7c10292f348cf55178a5b3c0092a38ea68891a3945f199ae8b7b8ac9dc1/matplotlib-3.11.2-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
@@ -4231,6 +4232,13 @@ packages:
   - pytest-xdist ; extra == 'test-no-images'
   - wurlitzer ; extra == 'test-no-images'
   requires_python: '>=3.12'
+- pypi: https://files.pythonhosted.org/packages/73/5b/5488f0e180c65eeb0efe56c3810cd745c30fe5149773bfecd094f18f5759/cocotbext_can-0.1.0-py3-none-any.whl
+  name: cocotbext-can
+  version: 0.1.0
+  sha256: c26f3516cc85577e15816eb6523133a82255e5e1177c429295f124e361cf0274
+  requires_dist:
+  - cocotb>=2,<3
+  requires_python: '>=3.10'
 - pypi: https://files.pythonhosted.org/packages/78/f9/b6831508960d559581c448532ba4df312217072975486dbf2b24fcc5b76f/contourpy-1.4.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl
   name: contourpy
   version: 1.4.0

@@ -42,3 +42,5 @@ To add a new one: copy `template.md` (base format is [MADR](https://adr.github.i
 | [0034](0034-chip-tests-in-cocotb-on-icarus.md) | Chip-level tests run in cocotb on Icarus (keeps X values) with reusable bench parts and the published cocotbext UART/SPI/I2C packages, from a separate pixi environment `chip` | Accepted |
 | [0035](0035-all-chip-resets-synchronous.md) | Everything on the chip resets on the clock, the output pins included (replaces the asynchronous assert of 0032) | Proposed |
 | [0036](0036-prove-the-loader-against-fabulous.md) | The bitstream loader is proven against FABulous's own configuration logic, and the chip with a fabric that may output anything | Proposed |
+| [0037](0037-can-transmitter-from-pios-and-logic-cells.md) | The demo the PIO cannot do alone is a CAN transmitter: PIOs do bit timing and memory reads, logic cells do CRC, stuffing and arbitration | Proposed |
+| [0038](0038-third-protocol-from-logic-cells.md) | UART, SPI and I2C at once: the UART is built from logic cells, because more PIOs would cost the cells CAN needs | Proposed |

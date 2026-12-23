@@ -1,0 +1,17 @@
+; CAN bit timing: drive one bit, sample the bus at 80% of it. 20 ticks per bit
+; (div = f_clk/(20*bitrate) - 1). Pins: 0 = TXD, 1 = RXD of a CAN transceiver.
+; Fabric word: tdata[0] = bit (1 = recessive), needed every 20 ticks without fail.
+; Every sample is pushed as one beat, bit 0. Stuffing, CRC and arbitration are the fabric's.
+.out_base 0
+.set_base 0
+.in_base 1
+.out_shift right
+.in_shift left
+        set pins, 1             ; recessive (value first: no glitch)
+        set pindirs, 0b0001
+bit:    pull
+        out pins, 1     [7]     ; the bit starts here
+        nop             [7]
+        in pins, 1              ; 16 ticks later
+        push
+        jmp bit

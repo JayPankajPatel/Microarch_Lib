@@ -31,6 +31,8 @@ def load(name: str, div: int = 0) -> PioModel:
         "spi_mode2",
         "spi_mode3",
         "i2c_master",
+        "can_bit",
+        "spi_stream",
     ],
 )
 def test_program_fits_depth(name: str) -> None:
@@ -205,3 +207,39 @@ def test_uart_loopback_tx_engine_to_rx_engine(div: int) -> None:
         rx_inp = rx.next_inputs(rx.dut.pin_out, rx.dut.pin_oe)
         rx.account(rx_inp, rx.dut.step(rx_inp))
     assert rx.rx == data
+
+
+# ---- CAN bit timing and the SPI bit stream (bridges/spi_to_can.v) --------
+class Loopback:
+    """A CAN transceiver alone on its bus: RXD (pin 1) follows TXD (pin 0)."""
+
+    def resolve(self, pin_out: int, pin_oe: int) -> int:
+        txd = (pin_out | ~pin_oe) & 1
+        return 0b1100 | txd << 1 | txd
+
+
+@pytest.mark.parametrize("div", [1, 4])
+def test_can_bit_is_20_ticks_and_reports_every_level(div: int) -> None:
+    bits = [1, 0, 0, 1, 0, 1, 1, 1, 0, 1]
+    h = Harness(load("can_bit", div), Loopback())
+    h.send(*bits)
+    h.run(20 * (div + 1) * (len(bits) + 1))
+    assert h.rx == bits
+    trace = h.pin_trace(0)
+    start = trace.index(0) - 20 * (div + 1)
+    middles = range(start + 10 * (div + 1), len(trace), 20 * (div + 1))
+    assert [trace[i] for i in middles][: len(bits)] == bits
+
+
+def test_spi_stream_pushes_each_bit_with_its_place() -> None:
+    target = SpiTarget(reply=[0xFF, 0xA5, 0x3C])
+    h = Harness(load("spi_stream", 1), target)
+    h.send(0x03 << 3)
+    h.run(3 * 8 * 16 + 60)
+    expected = [
+        (byte >> i & 1) << 3 | i
+        for byte in (0xFF, 0xA5, 0x3C)
+        for i in range(7, -1, -1)
+    ]
+    assert h.rx[: len(expected)] == expected
+    assert target.received[:3] == [0x03, 0x00, 0x00]

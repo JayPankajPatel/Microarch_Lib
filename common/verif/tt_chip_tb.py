@@ -90,3 +90,42 @@ class SpiRecorder(SpiSlaveBase):
                 present()
         assert int(self._sclk.value) == cpol, "SCK not idle when CS_n rises"
         assert nbits % 8 == 0, f"burst of {nbits} bits"
+
+
+class SpiFlash(SpiSlaveBase):
+    """SPI memory, mode 0, with the READ command (03 and a 24-bit address).
+
+    MISO stays high (released, pulled up) until the first data bit. A read may stop at any
+    bit. ``reads`` holds each read's address, ``bits`` how many data bits it took.
+    """
+
+    def __init__(self, bus: SpiBus, image: bytes = b"") -> None:
+        self._config = SpiConfig()
+        self.image = image
+        self.reads: list[int] = []
+        self.bits: list[int] = []
+        super().__init__(bus)
+
+    async def _transaction(self, frame_start: Any, frame_end: Any) -> None:
+        await frame_start
+        command, clocked = 0, 0
+        while True:
+            await First(self._sclk.value_change, frame_end)
+            if int(self._cs.value):
+                break
+            if int(self._sclk.value):
+                if clocked < 32:
+                    command = command << 1 | int(self._mosi.value)
+                clocked += 1
+                if clocked == 32:
+                    assert command >> 24 == 0x03, f"command {command >> 24:02x}"
+                    self.reads.append(command & 0xFFFFFF)
+                    self.bits.append(0)
+                elif clocked > 32:
+                    self.bits[-1] += 1
+            elif clocked >= 32:
+                byte, bit = divmod(clocked - 32, 8)
+                byte += self.reads[-1]
+                data = self.image[byte] if byte < len(self.image) else 0xFF
+                self._miso.value = data >> (7 - bit) & 1
+        self._miso.value = 1
