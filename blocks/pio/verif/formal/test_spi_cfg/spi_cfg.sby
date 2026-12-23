@@ -1,0 +1,40 @@
+[tasks]
+prove
+cover
+load
+
+[options]
+prove: mode prove
+prove: depth 4
+cover: mode cover
+cover: depth 80
+load: mode cover
+load: depth 340
+
+[engines]
+prove: smtbmc z3
+cover: smtbmc z3
+# Unrolled, z3 works out the fixed pins' effect step by step instead of searching.
+load: smtbmc --unroll z3
+
+[script]
+prove: read_slang -D FORMAL -Icommon/rtl ConfigFSM.v Frame_Select.v Frame_Data_Reg.v spi_cfg.sv spi_cfg_bind.sv --top spi_cfg
+cover: read_slang -D FORMAL -Icommon/rtl ConfigFSM.v Frame_Select.v Frame_Data_Reg.v spi_cfg.sv spi_cfg_bind.sv --top spi_cfg
+load: read_slang -D FORMAL -D COVER_LOAD -Icommon/rtl ConfigFSM.v Frame_Select.v Frame_Data_Reg.v spi_cfg.sv spi_cfg_bind.sv --top spi_cfg
+prep -top spi_cfg
+select -assert-min 1 t:$check
+# A missing bind file is silent; this turns it into an ERROR (ADR 0025).
+# 22 asserts, plus 2 covers or, for the load, 4.
+prove: select -assert-count 24 t:$check */u_chk.* %i
+cover: select -assert-count 24 t:$check */u_chk.* %i
+load: select -assert-count 26 t:$check */u_chk.* %i
+# FABulous's logic resets asynchronously. After the counts: this replaces the $check cells.
+async2sync
+
+[files]
+blocks/pio/verif/formal/fabulous/ConfigFSM.v
+blocks/pio/verif/formal/fabulous/Frame_Select.v
+blocks/pio/verif/formal/fabulous/Frame_Data_Reg.v
+blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
+blocks/pio/verif/formal/test_spi_cfg/spi_cfg_bind.sv
+common/rtl common/rtl

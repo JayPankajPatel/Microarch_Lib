@@ -41,3 +41,4 @@ To add a new one: copy `template.md` (base format is [MADR](https://adr.github.i
 | [0033](0033-chip-resets-the-design-after-loading.md) | The chip holds pad 0 low until 16 clocks after the bitstream is loaded, because the fabric's flip-flops have no start value | Accepted |
 | [0034](0034-chip-tests-in-cocotb-on-icarus.md) | Chip-level tests run in cocotb on Icarus (keeps X values) with reusable bench parts and the published cocotbext UART/SPI/I2C packages, from a separate pixi environment `chip` | Accepted |
 | [0035](0035-all-chip-resets-synchronous.md) | Everything on the chip resets on the clock, the output pins included (replaces the asynchronous assert of 0032) | Proposed |
+| [0036](0036-prove-the-loader-against-fabulous.md) | The bitstream loader is proven against FABulous's own configuration logic, and the chip with a fabric that may output anything | Proposed |

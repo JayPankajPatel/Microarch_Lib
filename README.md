@@ -89,6 +89,7 @@ All tasks (`pixi task list` prints these descriptions from `pixi.toml`):
 | **Formal** | |
 | `run-formal` | Every SymbiYosys proof (`blocks/*/verif/formal/*/*.sby`). |
 | `formal <file.sby>` | One SymbiYosys proof; output under `build/formal/`. |
+| `python scripts/check_mutants.py <file.sby> [task]` | Put the bugs listed in `<file>.mutants` in the design, one at a time, and check that the proof notices each. |
 | **Python** | |
 | `lint-py` | Check Python: ruff lint, ruff format check, ty. Changes nothing. |
 | `fix-py` | Auto-fix Python lint and formatting with ruff, then run ty. |

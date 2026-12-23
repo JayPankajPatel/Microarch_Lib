@@ -1,0 +1,119 @@
+# pins still heard after loading
+blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
+- && r.state != DONE;
++ ;
+
+# wrong header accepted
+blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
+- sh == 32'hFAB0_FAB1
++ sh[31:1] == 31'h7D58_7D58
+
+# end word ignored
+blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
+- rin.state = sh[20] ? DONE : DATA;
++ rin.state = DATA;
+
+# wrong end bit
+blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
+- sh[20] ? DONE
++ sh[21] ? DONE
+
+# one row too few per frame
+blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
+- rin.row = RW'(ROWS);
++ rin.row = RW'(ROWS-1);
+
+# rows in the wrong order
+blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
+- r.row == RW'(i + 1)) data[i]
++ r.row == RW'(i + 1)) data[ROWS-1-i]
+
+# strobe opens in the clock the data changes
+blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
+- rin.strobe = {r.strobe[0], r.fire};
++ rin.strobe = {r.strobe[0], rin.fire};
+
+# strobe one clock long
+blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
+- (|r.strobe) &&
++ r.strobe[0] &&
+
+# strobe before the last row
+blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
+- if (r.row == RW'(1)) begin
++ if (r.row == RW'(2)) begin
+
+# strobe goes to the next column
+blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
+- addr[31:27] == 5'(c)
++ addr[31:27] == 5'(c+1)
+
+# wrong frame bit
+blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
+- & addr[19:0];
++ & {addr[18:0], addr[19]};
+
+# LSB first
+blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
+- sh <= {sh[30:0], mosi_s[1]};
++ sh <= {mosi_s[1], sh[31:1]};
+
+# data taken one clock early
+blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
+- sh <= {sh[30:0], mosi_s[1]};
++ sh <= {sh[30:0], mosi_s[0]};
+
+# samples the falling edge
+blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
+- sck_s[1] && !sck_s[2]
++ !sck_s[1] && sck_s[2]
+
+# CS_n polarity swapped
+blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
+- wire bit_in = !cs_s[1] && 
++ wire bit_in = cs_s[1] && 
+
+# CS_n high does not restart the word
+blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
+- if (cs_s[1]) rin.bits = '0;
++ if (1'b0) rin.bits = '0;
+
+# 31-bit words
+blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
+- (r.bits == 5'd31)
++ (r.bits == 5'd30)
+
+# address word lost
+blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
+- if (r.word && r.state == ADDR) addr <= sh;
++ if (r.word && r.state == DATA) addr <= sh;
+
+# comes out of reset as if loaded
+blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
+- if (!rst_n) r <= '0;
++ if (!rst_n) r <= '1;
+
+# frame count goes wrong after a CS_n pause
+blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
+- if (cs_s[1]) rin.bits = '0;
++ if (cs_s[1]) begin rin.bits = '0; rin.row = '0; end
+
+# second header restarts the loader
+blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
+- ADDR: begin
++ ADDR: if (sh == 32'hFAB0_FAB1) rin.state = ADDR; else begin
+
+# asynchronous reset instead of synchronous
+blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
+- assign done = (r.state == DONE);
++ assign done = (r.state == DONE) && rst_n;
+
+# done does not wait for the end word
+blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
+- assign done = (r.state == DONE);
++ assign done = (r.state != HEADER);
+
+# strobe three clocks long
+blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
+- (|r.strobe) &&
++ (|{r.strobe, r.fire}) &&

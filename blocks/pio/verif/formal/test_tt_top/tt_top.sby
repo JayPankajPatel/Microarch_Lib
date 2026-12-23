@@ -1,0 +1,40 @@
+[tasks]
+prove
+reload
+
+[options]
+prove: mode prove
+prove: depth 8
+reload: mode cover
+reload: depth 335
+
+[engines]
+smtbmc z3
+
+[script]
+prove: read_slang -D FORMAL -Icommon/rtl ConfigFSM.v Frame_Select.v Frame_Data_Reg.v spi_cfg.sv efpga_free.v tt_um_pio_fabric.v spi_cfg_bind.sv tt_top_bind.sv --top tt_um_pio_fabric
+reload: read_slang -D FORMAL -D COVER_RELOAD -Icommon/rtl ConfigFSM.v Frame_Select.v Frame_Data_Reg.v spi_cfg.sv efpga_free.v tt_um_pio_fabric.v spi_cfg_bind.sv tt_top_bind.sv --top tt_um_pio_fabric
+prep -top tt_um_pio_fabric
+# A missing bind file is silent; this turns it into an ERROR (ADR 0025). The loader's rules
+# (test_spi_cfg) are proven again here, as lemmas.
+# 17 asserts. The tool drops those that are true by wiring alone (OtherPadsPassThrough);
+# they are back as soon as the wiring is wrong (tt_top.mutants).
+prove: select -assert-min 15 t:$check */u_chip_chk.* %i
+reload: select -assert-min 18 t:$check */u_chip_chk.* %i
+select -assert-min 22 t:$check */loader.u_chk.* %i
+# FABulous's logic resets asynchronously. After the counts: this replaces the $check cells.
+async2sync
+# The fabric's undriven outputs become free inputs.
+flatten
+setundef -undriven -anyseq
+
+[files]
+blocks/pio/verif/formal/fabulous/ConfigFSM.v
+blocks/pio/verif/formal/fabulous/Frame_Select.v
+blocks/pio/verif/formal/fabulous/Frame_Data_Reg.v
+blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
+blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_pio_fabric.v
+blocks/pio/verif/formal/test_tt_top/efpga_free.v
+blocks/pio/verif/formal/test_spi_cfg/spi_cfg_bind.sv
+blocks/pio/verif/formal/test_tt_top/tt_top_bind.sv
+common/rtl common/rtl

@@ -1,0 +1,99 @@
+# the raw reset pin gates the outputs again
+blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_pio_fabric.v
+- wire run = &rst_s;
++ wire run = rst_n & (&rst_s);
+
+# outputs wait for one flip-flop only: they come back on after a one-edge reset
+blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_pio_fabric.v
+- wire run = &rst_s;
++ wire run = rst_s[0];
+
+# outputs go off one clock late
+blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_pio_fabric.v
+- wire run = &rst_s;
++ wire run = rst_s[1];
+
+# outputs on before the bitstream is complete
+blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_pio_fabric.v
+- wire on = run & done;
++ wire on = run;
+
+# output enables not gated
+blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_pio_fabric.v
+- assign uio_oe = pin_oe & {8{on}};
++ assign uio_oe = pin_oe;
+
+# output values not gated
+blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_pio_fabric.v
+- assign uio_out = pin_out & {8{on}};
++ assign uio_out = pin_out;
+
+# pads not gated
+blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_pio_fabric.v
+- assign uo_out = on ? pad_out : {7'b0, run & synced};
++ assign uo_out = pad_out;
+
+# two enables swapped
+blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_pio_fabric.v
+- assign uio_oe = pin_oe & {8{on}};
++ assign uio_oe = {pin_oe[7:2], pin_oe[0], pin_oe[1]} & {8{on}};
+
+# header flag shown during reset
+blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_pio_fabric.v
+- {7'b0, run & synced}
++ {7'b0, synced}
+
+# design's reset released at once
+blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_pio_fabric.v
+- hold[4] & done}
++ done}
+
+# design's reset released after 8 clocks
+blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_pio_fabric.v
+- ui_in[0] & hold[4]
++ ui_in[0] & (|hold[4:3])
+
+# design not in reset while the chip is unloaded
+blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_pio_fabric.v
+- & hold[4] & done}
++ & hold[4]}
+
+# design's reset follows the wrong pad
+blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_pio_fabric.v
+- ui_in[0] & hold[4]
++ ui_in[1] & hold[4]
+
+# user cannot reset the design
+blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_pio_fabric.v
+- ui_in[0] & hold[4]
++ hold[4]
+
+# two input pads swapped
+blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_pio_fabric.v
+- {ui_in[7:1], 
++ {ui_in[7:3], ui_in[1], ui_in[2], 
+
+# reset counter keeps its old value
+blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_pio_fabric.v
+- if (!done) hold <= 5'd0;
++ if (1'b0) hold <= 5'd0;
+
+# loader reset by the raw pin
+blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_pio_fabric.v
+- rst_n(rst_s[1]), .cs_n
++ rst_n(rst_n), .cs_n
+
+# loader never reset
+blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_pio_fabric.v
+- rst_n(rst_s[1]), .cs_n
++ rst_n(1'b1), .cs_n
+
+# clock and data pins swapped
+blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_pio_fabric.v
+- .sck(ui_in[6]), .mosi(ui_in[7])
++ .sck(ui_in[7]), .mosi(ui_in[6])
+
+# the two rows' data swapped at the fabric
+blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_pio_fabric.v
+- .FrameData({frame_data[63:32], frame_data, frame_data[31:0]}),
++ .FrameData({frame_data[63:32], frame_data[31:0], frame_data[63:32], frame_data[31:0]}),
