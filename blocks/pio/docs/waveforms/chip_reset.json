@@ -1,0 +1,68 @@
+{
+  "signal": [
+    {
+      "name": "clk",
+      "wave": "l..HlHlHlHl|HlHlHlHlHlHlHlHlHlHl"
+    },
+    {
+      "name": "rst_n",
+      "wave": "0.......1..|.........0..........",
+      "node": ".....................A.........."
+    },
+    {},
+    {
+      "name": "rst_s[0] (internal)",
+      "wave": "x..0.....1.|..........0........."
+    },
+    {
+      "name": "rst_s[1] (internal)",
+      "wave": "x....0.....|1...........0......."
+    },
+    {
+      "name": "loader state (internal)",
+      "wave": "x......=...|=.............=.....",
+      "data": [
+        "HEADER",
+        "DONE",
+        "HEADER"
+      ]
+    },
+    {
+      "name": "done (internal)",
+      "wave": "x......0...|1.............0.....",
+      "node": "..........................C....."
+    },
+    {},
+    {
+      "name": "design's rst_n (internal)",
+      "wave": "x......0...|1.............0....."
+    },
+    {
+      "name": "outputs on (internal)",
+      "wave": "x..0.......|1.........0........."
+    },
+    {
+      "name": "uio_oe",
+      "wave": "x..=.......|=.........=.........",
+      "data": [
+        "00",
+        "0B",
+        "00"
+      ],
+      "node": "......................B........."
+    }
+  ],
+  "edge": [
+    "A~>B off at the next clock edge",
+    "B~>C loader clears 2 clocks later"
+  ],
+  "head": {
+    "text": "Reset: at power-up (left), and while a design is running (right)"
+  },
+  "foot": {
+    "text": "Recorded from the chip's RTL by gen_chip_config.py; do not edit by hand."
+  },
+  "config": {
+    "hscale": 1
+  }
+}

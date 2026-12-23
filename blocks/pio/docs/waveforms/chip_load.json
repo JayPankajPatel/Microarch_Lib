@@ -1,0 +1,91 @@
+{
+  "signal": [
+    {
+      "name": "clk",
+      "wave": "lHlHlHlHlHl|HlHlHlHlHlHl|.Hl|.HlHl|HlHlHlHlHlHlHlHlHlHl"
+    },
+    {
+      "name": "CS_n = ui_in[5]",
+      "wave": "1.0........|............|...|.....|...................."
+    },
+    {
+      "name": "SCK = ui_in[6]",
+      "wave": "0.....1...0|...1...0...1|...|....0|...1...0...1...0...1"
+    },
+    {
+      "name": "MOSI = ui_in[7]",
+      "wave": "0..........|1......0....|1..|0....|...................."
+    },
+    {
+      "name": "word being sent",
+      "wave": "=.=........|=......=....|...|=....|=......=............",
+      "data": [
+        "none",
+        "filler",
+        "header",
+        "address",
+        "row 2",
+        "row 1",
+        "address"
+      ]
+    },
+    {},
+    {
+      "name": "loader state (internal)",
+      "wave": "=..........|..........=.|...|=....|..........=.........",
+      "data": [
+        "HEADER",
+        "ADDR",
+        "DATA",
+        "ADDR"
+      ]
+    },
+    {
+      "name": "uo_out[0] = header seen",
+      "wave": "0..........|..........1.|...|.....|...................."
+    },
+    {
+      "name": "frame_data, row 2",
+      "wave": "x..........|............|=..|.....|=...................",
+      "data": [
+        "00000100",
+        "00010000"
+      ]
+    },
+    {
+      "name": "frame_data, row 1",
+      "wave": "x..........|............|=..|.....|..........=.........",
+      "data": [
+        "00000000",
+        "00006000"
+      ],
+      "node": ".............................................A........."
+    },
+    {
+      "name": "frame_strobe[82]",
+      "wave": "0..........|............|...|.....|............1...0...",
+      "node": "...............................................B...C..."
+    },
+    {},
+    {
+      "name": "uio_oe",
+      "wave": "=..........|............|...|.....|....................",
+      "data": [
+        "00"
+      ]
+    }
+  ],
+  "edge": [
+    "A~>B 1 clock",
+    "B<->C 2 clocks"
+  ],
+  "head": {
+    "text": "Loading: the header, then one frame (column 4, frame 2). SPI mode 0, SCK = clk/4"
+  },
+  "foot": {
+    "text": "Recorded from the chip's RTL by gen_chip_config.py; do not edit by hand."
+  },
+  "config": {
+    "hscale": 1
+  }
+}

@@ -151,7 +151,7 @@ async def i2c_to_uart(dut):
 
 @cocotb.test()
 async def reload_after_reset(dut):
-    """rst_n turns the outputs off at once; a second bitstream then loads and runs."""
+    """rst_n turns the outputs off; a second bitstream then loads and runs."""
     tb = ChipTB(dut)
     await tb.begin()
     await tb.load("spi_to_uart")

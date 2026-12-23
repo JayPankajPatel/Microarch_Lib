@@ -93,6 +93,16 @@ Speeds are for the 6-column fabric. The first four also fit the 3-column one (16
 
 To load: hold `rst_n` low for at least one clock edge with the clock running, then send the `bit_gen` file unchanged, SPI mode 0, MSB first. 366 words, about 1 ms at clk = 50 MHz.
 
+Timing, recorded from the RTL by `blocks/pio/docs/waveforms/gen_chip_config.py`:
+
+![Reset at power-up and while a design is running](../../waveforms/chip_reset.svg)
+
+Nothing on the chip is defined until the first clock edge with `rst_n` low.
+
+![The header and one frame being loaded](../../waveforms/chip_load.svg)
+
+![The end word starts the design](../../waveforms/chip_start.svg)
+
 The fabric's flip-flops have no start value, unlike an FPGA's. Use pad 0 as an active-low reset for every register that needs one. An FPGA prototype hides a missing reset.
 
 Loading a design over another one: write zeros to all frames first, in the same stream (`cocotb/test_chip.py`, `blank_first`). Without that, old and new routing can join into an oscillating loop until the load is complete. The outputs are off meanwhile, but it draws current and hangs a simulation.

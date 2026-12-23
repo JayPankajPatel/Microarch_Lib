@@ -1,0 +1,63 @@
+{
+  "signal": [
+    {
+      "name": "clk",
+      "wave": "HlHlHlHlHlHlHlHlHlH|lHlHlHlHlHlHlH"
+    },
+    {
+      "name": "SCK = ui_in[6]",
+      "wave": "10...1...0.........|.............."
+    },
+    {
+      "name": "word being sent",
+      "wave": "=........=.........|..............",
+      "data": [
+        "end word",
+        "none"
+      ]
+    },
+    {},
+    {
+      "name": "loader state (internal)",
+      "wave": "=...........=......|..............",
+      "data": [
+        "ADDR",
+        "DONE"
+      ]
+    },
+    {
+      "name": "done (internal)",
+      "wave": "0...........1......|..............",
+      "node": "............A....................."
+    },
+    {
+      "name": "outputs on (internal)",
+      "wave": "0...........1......|.............."
+    },
+    {
+      "name": "design's rst_n (internal)",
+      "wave": "0..................|.....1........",
+      "node": ".........................B........"
+    },
+    {
+      "name": "uio_oe",
+      "wave": "=..................|.........=....",
+      "data": [
+        "00",
+        "0B"
+      ]
+    }
+  ],
+  "edge": [
+    "A~>B 16 clocks"
+  ],
+  "head": {
+    "text": "Start: the end word hands the pins to the design, which leaves reset 16 clocks later"
+  },
+  "foot": {
+    "text": "Recorded from the chip's RTL by gen_chip_config.py; do not edit by hand."
+  },
+  "config": {
+    "hscale": 1
+  }
+}
