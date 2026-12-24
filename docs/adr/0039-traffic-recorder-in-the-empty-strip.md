@@ -63,7 +63,8 @@ has no analog pins. Recording needs the chip's own clock, so nothing outside can
 - The netlist showed a fault the RTL hid: `rst_n` was also used in the next-state logic, and three
   registers stayed unknown in reset. The reset is now kept out of that logic.
 - Fabric mode with a real design: `bridges/uart_listener.v` hands the PIO's received bytes to the
-  recorder and uses no logic cell. 60 bytes of UART come back unchanged, on RTL and on the netlist.
+  recorder and uses no logic cell. 60 bytes of UART come back unchanged, and with the
+  design's own trigger (`uo_out[5]`) the first 126 of 140 bytes are kept, on RTL and on the netlist.
 - Not proven: the time in the entries (tests only).
 
 ## Affected Files

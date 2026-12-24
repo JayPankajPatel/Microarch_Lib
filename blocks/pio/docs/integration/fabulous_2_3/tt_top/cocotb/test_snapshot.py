@@ -129,8 +129,29 @@ async def uart_through_the_fabric(dut):
     await tb.stop()
     got = decode(await tb.read())
     assert got.fabric and not got.lost_nibbles
+    assert not got.triggered and not got.frozen
     # The PIO hands over the low half of a byte first.
     assert bytes((b & 15) << 4 | b >> 4 for b in got.data()) == data
+
+
+@cocotb.test()
+async def the_design_triggers(dut):
+    """Fabric mode, frozen by the design's own trigger: the start of the traffic is kept."""
+    tb = SnapshotTB(dut)
+    await tb.begin()
+    await tb.load("uart_listener", settings(fabric=True, trigger="fabric", post=0))
+    await tb.clocks(500)
+    source = UartSource(dut.ext4, baud=115_200)
+    data = random.randbytes(140)
+    await source.write(data)
+    await source.wait()
+    await tb.clocks(1000)
+    await tb.stop()
+    got = decode(await tb.read())
+    assert got.fabric and got.triggered and got.frozen
+    kept = bytes((b & 15) << 4 | b >> 4 for b in got.data())
+    assert len(kept) == 2 * 63, "63 entries after the trigger"
+    assert kept == data[: len(kept)]
 
 
 @cocotb.test()

@@ -6,6 +6,8 @@ Entry for Jane Street's Protocol Emulator ASIC competition: IHP CMOS5L, Tiny Tap
 
 ![The fabric: logic tiles, PIO tiles, loader and recorder strip](figures/fabric.svg)
 
+The fabric and the memories are drawn to scale. The boxes of the loader and the recorder only show roughly where they are: they are ordinary standard cells, spread around the fabric.
+
 An FPGA whose fabric has programmable I/O engines (PIOs) as hard blocks, next to lookup tables. To our knowledge no other FPGA fabric does.
 
 - **64 logic cells:** a 4-input lookup table and a flip-flop each.
@@ -53,7 +55,7 @@ All I/O is 3.3 V on the demo board. Until a bitstream is complete, only the load
 | `uart_to_spi`, `spi_to_uart` | SCK, MOSI, MISO, CS_n | `[4]` UART, 6.25 Mbaud | in 1 `en` | SPI target; pull-up on MISO; a UART partner that fast |
 | `uart_to_i2c`, `i2c_to_uart` | `[0]` SDA, `[1]` SCL | `[4]` UART, 115,200 baud | in 1 `en` | I2C memory at address 0x50, pull-ups |
 | `i2c_to_spi` | `[0]` SDA, `[1]` SCL | SCK, MOSI, MISO, CS_n | in 1 `en`, 3 and 2 register 0x28 to 0x2B; out 4 the target did not answer, 6 last bit of the byte written, 7 toggles per byte | I2C device at address 0x50, pull-ups; SPI target |
-| `uart_listener` | | `[4]` the line, 115,200 baud, never driven | in 1 `en`; out 3 to 0 data and 4 strobe for the recorder | none |
+| `uart_listener` | | `[4]` the line, 115,200 baud, never driven | in 1 `en`; out 3 to 0 data and 4 strobe and 5 trigger (first byte) for the recorder | none |
 
 `uio[3:0]` lists pins 0, 1, 2, 3 in that order, `uio[7:4]` pins 4, 5, 6, 7. Put a resistor in series with a pin that another device might drive as well. No Pmod is required.
 

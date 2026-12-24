@@ -1,8 +1,8 @@
 """Draw the fabric: (a) the chip to scale, (b) inside the tiles, (c) spi_to_can placed on it.
 
 Sizes are the hardened layout's (tt_top, ADR 0039). The outlines of the loader and of the
-recorder's logic are approximate: their cells are spread over the strip. (c) shows the cells spi_to_can's bitstream configures (seed 13); a new placement
-needs new CONSTANT and UNUSED sets.
+recorder's logic are approximate: their cells are spread over the strip. (c) shows the cells
+spi_to_can's bitstream configures (seed 13); a new placement needs new CONSTANT and UNUSED sets.
 
 usage: pixi run python gen_fabric_figure.py <output directory>
 """
@@ -192,7 +192,7 @@ def panel_can(ax):
         (3.14, 2.8, "bus level", "-|>"),
     ):
         arrow(ax, (7.08, y), (5.45, y), color=ORANGE, lw=1.8, style=style)
-        text(ax, 6.07, label_y, label, fontsize=6.2)
+        text(ax, 6.07, label_y, label, bg="white", fontsize=5.5)
     for x, w, color, hatch, label in (
         (0.0, 0.5, DARK, "", "55 cells: CRC, bit stuffing, arbitration, ACK"),
         (0.0, 0.5, IO, "xxx", "3 cells: constant 0 or 1"),

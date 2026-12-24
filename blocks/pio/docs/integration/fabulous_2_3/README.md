@@ -177,7 +177,7 @@ A recorder with 512 bytes of memory watches the PIO pins while a design runs (AD
 
 - Settings are bits 8 to 0 of the bitstream's last word; `settings()` in `blocks/pio/sw/snapshot.py` makes them. 0 records the pins without a trigger.
 - To read: reset the chip, send FAB0FABD on the loader's pins and keep clocking. `uo_out[1]` gives 4096 bits, the first one before the first extra rising edge of `SCK`. `CS_n` high ends the read. `snapshot.py` decodes them.
-- With bit 0 set, the loaded design sends 4 bits at a time instead: `uo_out[3:0]` data, `[4]` strobe, `[5]` trigger. `bridges/uart_listener.v` is the example: it records up to 510 bytes of a UART line.
+- With bit 0 set, the loaded design sends 4 bits at a time instead: `uo_out[3:0]` data, `[4]` strobe, `[5]` trigger. `bridges/uart_listener.v` is the example: it raises the trigger with the first byte and records up to 510 bytes of a UART line.
 
 - `gen_top.py <project>` writes `tt_um_jaypankajpatel_pio_fabric.v` from the project's `eFPGA_top.v`; `spi_cfg.sv` is the loader.
 - `run_sim.sh <build of bridges/run.sh>`: the bridge checks through the chip pins, on RTL. `run_gates.sh`: the same on the post-layout netlists.

@@ -4,8 +4,8 @@
 // It only listens. Load it with the recorder in fabric mode (settings(fabric=True) in
 // blocks/pio/sw/snapshot.py).
 //
-// X2Y1 pin 0: the line, 8N1. Pads out: the recorder's data (3:0) and strobe (4). The low half of
-// a byte comes first.
+// X2Y1 pin 0: the line, 8N1. Pads out: the recorder's data (3:0), strobe (4) and trigger (5),
+// which rises with the first byte. The low half of a byte comes first.
 module uart_listener #(
     parameter [11:0] DIV = 12'd53  // f_clk/(8*baud) - 1: 115200 baud at 50 MHz
 ) (
@@ -20,7 +20,7 @@ module uart_listener #(
         .clk(clk), .rst_n(io_in[0]), .en(io_in[1]), .tx_tdata(11'd0), .tx_tvalid(1'b0), .tx_tready(),
         .rx_tdata(data), .rx_tvalid(valid), .rx_tlast(), .rx_tready(1'b1)
     );
-    assign io_out = {3'b0, valid, data};
-    assign io_oeb = 8'b1110_0000;
+    assign io_out = {2'b0, valid, valid, data};
+    assign io_oeb = 8'b1100_0000;
 endmodule
 `default_nettype wire
