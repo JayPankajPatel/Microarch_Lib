@@ -48,3 +48,4 @@ To add a new one: copy `template.md` (base format is [MADR](https://adr.github.i
 | [0040](0040-enable-alone-turns-a-pin-off.md) | Reset turns a PIO pin off by its enable alone; gating the value too let a high pin pulse low | Accepted |
 | [0041](0041-reload-order-that-cannot-oscillate.md) | Designs are swapped in an order in which no half-loaded table is visible and nothing inverts while the routing is mixed, so no loop can oscillate | Accepted |
 | [0042](0042-demo-board-clock-50-mhz.md) | The demo board clocks the chip at 50 MHz, exactly half of a 100 MHz system clock | Accepted |
+| [0043](0043-one-memory-three-uses.md) | The recorder's memory can also replay pins or belong to the loaded design: times in the recorder's 8-bit code, a stream with a settable address, chosen by the bitstream's last word | Proposed |
