@@ -31,7 +31,7 @@ An FPGA whose fabric has programmable I/O engines (PIOs) as hard blocks, next to
 
 SPI modes 1 to 3 have PIO programs too. They are tested on the PIO itself, not in a design on the fabric. The designs run at 50 MHz; CAN reaches 1 Mbit/s at 40 MHz with another bitstream. "+" are cells that only supply constants.
 
-`spi_fault` shows what a processor is too slow for: the data crosses the chip in 11.5 ns (slow corner, without pads), about half a clock. Flip-flops on the same chip take 40 to 60 ns, a 50 MHz processor at least 100 ns ([how these were found](integration/fabulous_2_3/README.md#changing-a-bit-while-it-passes)).
+`spi_fault` shows what a processor is too slow for: the data crosses the chip in 13.1 ns (slow corner, without pads), about half a clock. Flip-flops on the same chip take 40 to 60 ns, a 50 MHz processor at least 100 ns ([how these were found](integration/fabulous_2_3/README.md#changing-a-bit-while-it-passes)).
 
 Not done: receiving CAN, CAN error frames, USB, Ethernet.
 
@@ -84,9 +84,10 @@ All I/O is 3.3 V on the demo board. Until a bitstream is complete, only the load
 | Instruction set | Python model of the PIO runs all programs against bus models | `verif/model/tests` pass |
 | PIO RTL | in lockstep with that model on every clock: UART, SPI modes 0 to 3, I2C, random programs | 9 of 9 |
 | PIO netlist | the same tests on the netlist from another Verilog frontend (Yosys) | 9 of 9 |
-| Loader | proven to write the fabric exactly as FABulous's own logic does, for any bitstream | proven, 24 of 24 injected bugs noticed |
-| Chip | proven for every bitstream and design: pins off until loaded, reset, no write once loaded | proven, 31 of 31 |
-| Recorder | proven: order, freeze, one entry per change | proven, 19 of 19 |
+| Loader | proven to write the fabric exactly as FABulous's own logic does, for any bitstream | proven, 37 of 37 injected bugs noticed |
+| Chip | proven for every bitstream and design: pins off until loaded, reset, no write once loaded | proven, 49 of 49 |
+| Recorder | proven: order, freeze, one entry per change | proven, 26 of 26 |
+| Replay, and memory for a design | proven: every entry, wait and address | proven, 23 of 23 and 21 of 21 |
 | PIO UART | proven against OpenTitan's receiver and transmitter, any data, any gap | proven, 20 of 20 |
 | Whole chip, RTL | bitstreams loaded through the pins; UART, SPI, I2C and CAN partners from published packages | 22 of 22 |
 | Whole chip, after layout | the same for CAN, three protocols, recorder (also fed by a design) and pins, zero delay, unknown start values | 15 of 15 |

@@ -1,0 +1,51 @@
+[tasks]
+prove
+cover
+wait
+full
+stop
+
+[options]
+prove: mode prove
+prove: depth 12
+cover: mode cover
+cover: depth 16
+wait: mode cover
+wait: depth 90
+full: mode cover
+full: depth 275
+stop: mode cover
+stop: depth 275
+
+[engines]
+prove: smtbmc z3
+cover: smtbmc z3
+wait: smtbmc --unroll --stbv z3
+full: smtbmc --unroll --stbv z3
+stop: smtbmc --unroll --stbv z3
+
+[script]
+prove: read_slang -D FORMAL -Icommon/rtl pin_watch.sv replay.sv replay_fv.sv replay_bind.sv --top replay_fv
+cover: read_slang -D FORMAL -Icommon/rtl pin_watch.sv replay.sv replay_fv.sv replay_bind.sv --top replay_fv
+wait: read_slang -D FORMAL -D COVER_WAIT -Icommon/rtl pin_watch.sv replay.sv replay_fv.sv replay_bind.sv --top replay_fv
+full: read_slang -D FORMAL -D COVER_FULL -Icommon/rtl pin_watch.sv replay.sv replay_fv.sv replay_bind.sv --top replay_fv
+stop: read_slang -D FORMAL -D COVER_FULL -D COVER_STOP -Icommon/rtl pin_watch.sv replay.sv replay_fv.sv replay_bind.sv --top replay_fv
+prep -top replay_fv
+select -assert-min 1 t:$check
+# A missing bind file is silent; this turns it into an ERROR (ADR 0025).
+# 26 asserts, plus 10 covers, 1 or 2.
+prove: select -assert-count 36 t:$check */u_play_chk.* %i
+cover: select -assert-count 36 t:$check */u_play_chk.* %i
+wait: select -assert-count 27 t:$check */u_play_chk.* %i
+full: select -assert-count 28 t:$check */u_play_chk.* %i
+stop: select -assert-count 28 t:$check */u_play_chk.* %i
+# Far away: only the way there counts, the rules are proven above.
+full: chformal -assert -remove
+stop: chformal -assert -remove
+
+[files]
+blocks/pio/rtl/pin_watch.sv
+blocks/pio/rtl/replay.sv
+blocks/pio/verif/formal/test_replay/replay_fv.sv
+blocks/pio/verif/formal/test_replay/replay_bind.sv
+common/rtl common/rtl

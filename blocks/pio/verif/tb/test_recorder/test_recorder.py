@@ -78,6 +78,8 @@ class RecorderTB(BaseTB):
             s.value = 0
         for s in (d.fab_data, d.fab_strobe, d.fab_trigger):
             s.value = 0
+        for s in (d.fill, d.fill_we, d.host_bit):
+            s.value = 0
         self.start_clock()
         await self.reset(3)
         await FallingEdge(self.clk)
@@ -140,6 +142,24 @@ class RecorderTB(BaseTB):
             await FallingEdge(self.clk)
         assert int(d.sout.value) == 0, "still sending"
         return value.to_bytes(512, "big")
+
+    async def fill(self, words: list[int], extra_bits: int = 0) -> None:
+        """What the loader does for the word FAB0FABE: 16 bits, then `fill_we`."""
+        d = self.dut
+        d.fill.value = 1
+        await FallingEdge(self.clk)
+        for k in range(16 * len(words) + extra_bits):
+            word = words[k // 16] if k // 16 < len(words) else 0xFFFF
+            d.host_bit.value = word >> (15 - k % 16) & 1
+            d.dump_tick.value = 1
+            await FallingEdge(self.clk)
+            d.dump_tick.value = 0
+            d.host_bit.value = random.getrandbits(1)
+            d.fill_we.value = int(k % 16 == 15)
+            await FallingEdge(self.clk)
+            d.fill_we.value = 0
+        d.fill.value = 0
+        await FallingEdge(self.clk)
 
 
 def traffic(
@@ -273,3 +293,23 @@ async def read_twice_and_abort(dut):
         await FallingEdge(dut.clk)
     dut.dump_tick.value = 0
     await check(tb, settings(), traffic(random.Random(10), 50))
+
+
+@cocotb.test()
+async def the_host_fills(dut):
+    """Words go to 0, 1 and so on; the 257th and an unfinished one nowhere. Then it records as ever."""
+    tb = RecorderTB(dut)
+    await tb.begin()
+    rng = random.Random(3)
+    old = [rng.getrandbits(16) for _ in range(257)]
+    await tb.fill(old)
+    want = old[:256]
+    assert await tb.read() == b"".join(w.to_bytes(2, "big") for w in want)
+    new = [rng.getrandbits(16) for _ in range(40)]
+    await tb.fill(new, extra_bits=15)
+    want[:40] = new
+    assert await tb.read() == b"".join(w.to_bytes(2, "big") for w in want)
+    await tb.fill(old)  # full again: the recording must not start as wrapped
+    got = await check(tb, settings(), traffic(rng, 60))
+    assert len(got.entries) < RING
+    await check(tb, settings(fabric=True), traffic(rng, 60))

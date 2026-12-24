@@ -18,7 +18,7 @@ from test_chip import ChipTB
 
 ARM, SCK, MOSI, CS_N, LOW = 1 << 1, 1 << 2, 1 << 3, 1 << 4, 1 << 5
 WRITE = 0x02
-PATH_NS = 22  # 11.5 (timing/pin_sta.tcl, slow corner) + about 10 for both pads
+PATH_NS = 24  # 13.1 (timing/pin_sta.tcl, slow corner) + about 10 for both pads
 TARGET = 16  # the bit that is hit: the first one after command and address
 
 

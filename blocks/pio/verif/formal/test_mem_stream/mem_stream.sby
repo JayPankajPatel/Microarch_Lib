@@ -1,0 +1,24 @@
+[tasks]
+prove
+cover
+
+[options]
+prove: mode prove
+prove: depth 14
+cover: mode cover
+cover: depth 20
+
+[engines]
+smtbmc z3
+
+[script]
+read_slang -D FORMAL -Icommon/rtl mem_stream.sv mem_stream_bind.sv --top mem_stream
+prep -top mem_stream
+select -assert-min 1 t:$check
+# A missing bind file is silent; this turns it into an ERROR (ADR 0025). 19 asserts and 8 covers.
+select -assert-count 27 t:$check */u_stream_chk.* %i
+
+[files]
+blocks/pio/rtl/mem_stream.sv
+blocks/pio/verif/formal/test_mem_stream/mem_stream_bind.sv
+common/rtl common/rtl

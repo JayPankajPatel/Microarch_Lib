@@ -1,4 +1,4 @@
-// Formal rules for the traffic recorder (rtl/recorder.sv). Nothing is assumed
+// Formal rules for the traffic recorder (rtl/recorder.sv with rtl/pin_watch.sv, see recorder_fv.sv). Nothing is assumed
 // except reset at the first clock edge: pins, settings, the design's signals and the memory's
 // answers are free. The source is the recorder's own description at the top of recorder.sv.
 //
@@ -19,6 +19,7 @@ module recorder_checker (
     input logic        dump,
     input logic        dump_tick,
     input logic        stop_dump,
+    input logic        fill, fill_we, host_bit,
     input logic        sout,
     input logic [7:0]  mem_addr,
     input logic [15:0] mem_wdata,
@@ -27,7 +28,8 @@ module recorder_checker (
     // internals, for the induction only
     input logic [7:0]  r_pins_meta, r_pins, r_prior, r_next, r_left,
     input logic        r_strobe, r_trigger, r_active, r_wrapped, r_triggered, r_frozen, r_dumping,
-    input logic [1:0]  r_count
+    input logic [1:0]  r_count,
+    input logic [15:0] r_shift
 );
   // verilator lint_off PROCASSINIT
   logic f_first = 1'b1;  // initializer = formal initial state
@@ -43,7 +45,8 @@ module recorder_checker (
   logic [7:0] f_next, f_after, f_keep;  // f_after: entries since the trigger
   logic [1:0] f_nibbles;
   wire f_frozen = f_triggered && f_after == f_keep;
-  wire f_entry = mem_we && rst_n;
+  wire f_entry = mem_we && rst_n && (f_on || run);
+  wire f_store = mem_we && rst_n && !(f_on || run);  // a word from the host
   wire [7:0] f_moved = cfg[6] ? f_p2 & ~f_p3 : f_p3 & ~f_p2;
   wire f_event = cfg[1] && (cfg[5] ? f_trigger : f_moved[cfg[4:2]]);
 
@@ -76,7 +79,7 @@ module recorder_checker (
   `MA_ASSERT_SVA(EntriesInOrder, !f_entry || (mem_addr == f_next && mem_addr <= 8'd254), clk, f_first)
 
   // ---- 6. Word 255: written by the reset that ends a recording, and by nothing else ----
-  `MA_ASSERT_SVA(HeaderOnlyAtTheEnd, !(mem_we && mem_addr == 8'd255) || (!rst_n && f_on), clk, f_first)
+  `MA_ASSERT_SVA(HeaderOnlyAtTheEnd, !(mem_we && !f_store && mem_addr == 8'd255) || (!rst_n && f_on), clk, f_first)
   `MA_ASSERT_SVA(HeaderAtEveryEnd, !(f_on && !rst_n) || (mem_we && mem_addr == 8'd255 &&
                  mem_wdata == {f_next, f_wrapped, f_triggered, f_frozen, cfg[0], f_nibbles, 2'b01}), clk, f_first)
   // Once: the clock after a reset edge writes nothing while reset is still low.
@@ -94,7 +97,7 @@ module recorder_checker (
   // Fabric mode: every fourth nibble makes an entry.
   `MA_ASSERT_SVA(EveryFourthNibbleIsAnEntry, !(f_on && rst_n && cfg[0]) ||
                  f_entry == (f_strobe && f_nibbles == 2'd3 && !f_frozen), clk, f_first)
-  `MA_ASSERT_SVA(IdleWritesNothing, f_on || run || !mem_we, clk, f_first)
+  `MA_ASSERT_SVA(IdleWritesNothing, f_on || run || fill_we || !mem_we, clk, f_first)
 
   // ---- 10. One access per clock ----
   `MA_ASSERT_SVA(ReadOrWrite, !(mem_we && mem_re), clk, f_first)
@@ -103,25 +106,49 @@ module recorder_checker (
   logic f_asked;
   always_ff @(posedge clk)
     if (!rst_n || run || f_on) f_asked <= 1'b0;
-    else if (dump && !stop_dump) f_asked <= 1'b1;
-    else if (stop_dump) f_asked <= 1'b0;
+    else if (dump && !stop_dump && !fill) f_asked <= 1'b1;
+    else if (stop_dump || fill) f_asked <= 1'b0;
   `MA_ASSERT_SVA(SendsWhenAsked, !sout || f_asked, clk, f_first)
+
+  // ---- 11. While nothing records, the host fills the memory: ADR 0043 ----
+  // A fill ends a read.
+  // Its words go to 0, 1 and so on up to 255, further ones nowhere. Each is the last 16 bits that came.
+  logic [15:0] f_shift;
+  logic [4:0]  f_bits;    // how many of them came since the last recording or reset, up to 16
+  logic [8:0]  f_stored;  // words since `fill` was last low, up to 256
+  logic        f_filling;  // `fill` was high in the last clock: a read has ended
+  always_ff @(posedge clk)
+    if (!rst_n || run || f_on) {f_bits, f_stored, f_filling, f_shift} <= '0;
+    else begin
+      if (dump_tick) f_shift <= {f_shift[14:0], host_bit};
+      if (dump_tick && f_bits != 5'd16) f_bits <= f_bits + 5'd1;
+      if (!fill) f_stored <= '0;
+      else if (f_store) f_stored <= f_stored + 9'd1;
+      f_filling <= fill;
+    end
+  `MA_ASSERT_SVA(StoresInOrder, !f_store || (fill && f_stored != 9'd256 && mem_addr == f_stored[7:0]), clk, f_first)
+  `MA_ASSERT_SVA(StoresTheBits, !f_store || f_bits != 5'd16 || mem_wdata == f_shift, clk, f_first)
+  `MA_ASSERT_SVA(StoresEveryWord, !(f_filling && fill && fill_we && rst_n && !run && !f_on) || f_store == (f_stored != 9'd256),
+                 clk, f_first)
 
   // ---- How the registers correspond (makes the proof inductive) ----
   `MA_ASSERT_SVA(AuxPins, r_pins_meta == f_p1 && r_pins == f_p2 && r_prior == f_p3 && r_strobe == f_strobe &&
                  r_trigger == f_trigger, clk, f_first)
-  `MA_ASSERT_SVA(AuxState, r_active == f_on && r_wrapped == f_wrapped && r_triggered == f_triggered &&
+  `MA_ASSERT_SVA(AuxState, r_active == f_on && (!f_on || r_wrapped == f_wrapped) && r_triggered == f_triggered &&
                  r_count == f_nibbles && (!f_on || r_next == f_next) && f_next <= 8'd254, clk, f_first)
   `MA_ASSERT_SVA(AuxLeft, r_frozen == f_frozen && (f_triggered || f_after == 0) && (!f_triggered || (f_after <= f_keep && f_keep >= 8'd63 &&
                  r_left == f_keep - f_after)) && (f_on || (!f_triggered && !f_wrapped && f_next == 0 && f_nibbles == 0)),
                  clk, f_first)
   `MA_ASSERT_SVA(AuxDump, !r_dumping || (f_asked && !f_on), clk, f_first)
+  `MA_ASSERT_SVA(AuxFill, (f_on || ((r_shift ^ f_shift) & ~(16'hFFFF << f_bits)) == '0) && f_bits <= 5'd16 &&
+                 (f_on || r_dumping || {r_wrapped, r_next} == f_stored) && (!r_dumping || (f_stored == 0 && !f_filling && !r_wrapped)) &&
+                 f_stored <= 9'd256, clk, f_first)
 
   // ---- Can it happen at all? ----
 `ifdef COVER_FULL
   // Far away, so the pins are led: they change on every clock.
   always @(posedge clk) begin
-    assume (rst_n == !f_first && run && !dump && !dump_tick && !stop_dump);
+    assume (rst_n == !f_first && run && !dump && !dump_tick && !stop_dump && !fill && !fill_we && !host_bit);
     assume ({fab_strobe, fab_trigger, fab_data} == '0);
     assume (cfg[6:0] == 7'b1_0000_1_0);  // raw, trigger on a rising edge of pin 0
     assume (pins == (f_first ? 8'h00 : ~$past(pins)));
@@ -136,6 +163,7 @@ module recorder_checker (
   `MA_COVER_SVA(ChangesOnTwoClocksInARow, f_on && !cfg[0] && f_entry && $past(f_on && f_entry), clk, f_first)
   `MA_COVER_SVA(FabricEntry, f_on && cfg[0] && f_entry, clk, f_first)
   `MA_COVER_SVA(HeaderWritten, mem_we && !rst_n && f_triggered && f_next != 0, clk, f_first)
+  `MA_COVER_SVA(HostFills, f_store && f_stored == 2, clk, f_first)
   `MA_COVER_SVA(MemoryRead, mem_re && sout && dump_tick, clk, f_first)
   logic f_recorded;
   // verilator lint_off PROCASSINIT
@@ -146,10 +174,12 @@ module recorder_checker (
 `endif
 endmodule : recorder_checker
 
-bind recorder recorder_checker u_rec_chk (
+bind recorder_fv recorder_checker u_rec_chk (
     .clk, .rst_n, .run, .cfg, .pins, .fab_strobe, .fab_trigger, .fab_data, .dump, .dump_tick, .stop_dump,
+    .fill, .fill_we, .host_bit,
     .sout, .mem_addr, .mem_wdata, .mem_we, .mem_re,
-    .r_pins_meta(r.pins_meta), .r_pins(r.pins), .r_prior(r.prior), .r_next(r.next), .r_left(r.left),
-    .r_strobe(r.strobe), .r_trigger(r.trigger), .r_active(r.active), .r_wrapped(r.wrapped),
-    .r_triggered(r.triggered), .r_frozen(r.frozen), .r_dumping(r.dumping), .r_count(r.count)
+    .r_pins_meta(watch.r.pins_meta), .r_pins(watch.r.pins), .r_prior(watch.r.prior), .r_next(rec.r.next), .r_left(rec.r.left),
+    .r_strobe(rec.r.strobe), .r_trigger(watch.r.trigger), .r_active(rec.r.active), .r_wrapped(rec.r.wrapped),
+    .r_triggered(rec.r.triggered), .r_frozen(rec.r.frozen), .r_dumping(rec.r.dumping), .r_count(rec.r.count),
+    .r_shift({rec.r.nibbles, rec.r.data})
 );

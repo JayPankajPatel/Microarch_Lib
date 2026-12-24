@@ -2,7 +2,7 @@
 // Corrupts one chosen bit of an SPI write while it passes. Cut the MOSI wire and put the chip
 // in it; SCK and CS_n are only listened to. No PIO is used.
 //
-// The data path is one lookup table from pin to pin, with no flip-flop: 11.5 ns at the slow
+// The data path is one lookup table from pin to pin, with no flip-flop: 13.1 ns at the slow
 // corner, plus the pads. The clocked logic only decides ahead of time which bit is hit, 2 to 3
 // clocks after the rising edge before that bit. Use SCK up to clk/6 (8 MHz) to hit a bit;
 // disarmed, up to about 20 MHz passes.

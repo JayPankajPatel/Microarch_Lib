@@ -1,0 +1,104 @@
+# rewind goes to word 0
+blocks/pio/rtl/mem_stream.sv
+- if (!r.active || r.rewind) address = {start, 2'd0};
++ if (!r.active) address = {start, 2'd0}; else if (r.rewind) address = '0;
+
+# starts at word 0
+blocks/pio/rtl/mem_stream.sv
+- if (!r.active || r.rewind) address = {start, 2'd0};
++ if (!r.active) address = '0; else if (r.rewind) address = {start, 2'd0};
+
+# the address is shifted in from the left
+blocks/pio/rtl/mem_stream.sv
+- {r.word[3:0], r.data, 2'd0}
++ {r.data, r.word[7:4], 2'd0}
+
+# set keeps the place in the word
+blocks/pio/rtl/mem_stream.sv
+- {r.word[3:0], r.data, 2'd0}
++ {r.word[3:0], r.data, r.part}
+
+# a write does not count up
+blocks/pio/rtl/mem_stream.sv
+- else if (r.write || r.next)
++ else if (r.next)
+
+# next does not count up
+blocks/pio/rtl/mem_stream.sv
+- else if (r.write || r.next)
++ else if (r.write)
+
+# counts only within a word
+blocks/pio/rtl/mem_stream.sv
+- address = {r.word, r.part} + 10'd1;
++ address = {r.word, r.part + 2'd1};
+
+# low half first when reading
+blocks/pio/rtl/mem_stream.sv
+- mem_rdata[{~r.coming_part, 2'd0} +: 4]
++ mem_rdata[{r.coming_part, 2'd0} +: 4]
+
+# low half first when writing
+blocks/pio/rtl/mem_stream.sv
+- 4'b1000 >> r.part
++ 4'b0001 << r.part
+
+# a write changes the whole word
+blocks/pio/rtl/mem_stream.sv
+- assign mem_mask = 4'b1000 >> r.part;
++ assign mem_mask = 4'hF;
+
+# the read takes the place of the next read
+blocks/pio/rtl/mem_stream.sv
+- rin.coming_part = address[1:0];
++ rin.coming_part = r.part;
+
+# no read after a write
+blocks/pio/rtl/mem_stream.sv
+- rin.look = do_write;
++ rin.look = 1'b0;
+
+# reads the old address
+blocks/pio/rtl/mem_stream.sv
+- mem_we ? r.word : address[9:2]
++ r.word
+
+# writes the next address
+blocks/pio/rtl/mem_stream.sv
+- mem_we ? r.word : address[9:2]
++ address[9:2]
+
+# a write wins over set
+blocks/pio/rtl/mem_stream.sv
+- r.write && !r.set && !r.rewind;
++ r.write && !r.rewind;
+
+# a write wins over rewind
+blocks/pio/rtl/mem_stream.sv
+- r.write && !r.set && !r.rewind;
++ r.write && !r.set;
+
+# reads and writes at once
+blocks/pio/rtl/mem_stream.sv
+- enable && !mem_we && (!r.active
++ enable && (r.write || !r.active
+
+# writes after enable has gone
+blocks/pio/rtl/mem_stream.sv
+- assign mem_we = enable && r.active && do_write;
++ assign mem_we = r.active && do_write;
+
+# strobes count before run
+blocks/pio/rtl/mem_stream.sv
+- rin.write = write && run;
++ rin.write = write;
+
+# q comes a clock late
+blocks/pio/rtl/mem_stream.sv
+- if (r.coming) rin.q
++ if (r.look || r.next) rin.q
+
+# writes the data of the clock after
+blocks/pio/rtl/mem_stream.sv
+- assign mem_wdata = {4{r.data}};
++ assign mem_wdata = {4{nibble}};

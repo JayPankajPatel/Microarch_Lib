@@ -58,6 +58,9 @@ The chip for the Protocol Emulator competition is described in
 | [`pio_core`](blocks/pio/rtl/pio_core.sv) | Programmable I/O sequencer: one state machine, 16 instructions of 12 bits, 4 pins |
 | [`pio_bel`](blocks/pio/rtl/pio_bel.sv) | `pio_core` as a FABulous fabric element, program and pin map from configuration bits |
 | [`recorder`](blocks/pio/rtl/recorder.sv) | Records pin changes or a design's data in a ring, with a trigger |
+| [`pin_watch`](blocks/pio/rtl/pin_watch.sv) | Pins through two flip-flops, trigger and time, for the recorder and the player |
+| [`replay`](blocks/pio/rtl/replay.sv) | Plays such a recording on the pins, clock for clock |
+| [`mem_stream`](blocks/pio/rtl/mem_stream.sv) | The same memory for a design, 4 bits at a time, with rewind |
 
 ### Stochastic Computing
 
@@ -151,7 +154,7 @@ the tools. My part:
 
 - the idea and the goal: my own FPGA fabric with a PIO as a logic element
 - the direction: which protocols, no processor, a recorder in the free area, all resets synchronous
-- review: I approved the formal properties of the recorder, the chip's outputs and the UART from
+- review: I approved the formal properties of the recorder, the replay, the memory, the chip's outputs and the UART from
   a plain-English list before they were written
 - questions that changed the design, such as the reset of every register
 

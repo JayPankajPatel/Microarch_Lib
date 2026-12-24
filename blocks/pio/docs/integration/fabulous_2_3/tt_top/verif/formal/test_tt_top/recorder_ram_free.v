@@ -5,6 +5,7 @@ module recorder_ram (
     input  wire [7:0]  addr,
     input  wire [15:0] wdata,
     input  wire        we, re,
+    input  wire [3:0]  mask,
     output wire [15:0] rdata
 );
 endmodule

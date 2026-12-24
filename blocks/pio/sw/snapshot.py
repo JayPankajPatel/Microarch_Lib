@@ -1,4 +1,4 @@
-"""Decode the 512 bytes that the chip's recorder sends (see recorder.sv).
+"""The chip's 512 bytes of memory: decode a recording, make a replay (recorder.sv, ADR 0043).
 
 Words 0 to 254 are a ring of 16-bit entries, word 255 is the header the recorder writes when
 the chip is reset: {next[7:0], wrapped, triggered, frozen, mode, nibbles[1:0], 2'b01}.
@@ -19,12 +19,58 @@ def settings(
     rising: bool = True,
     post: int = 1,
 ) -> int:
-    """Bits [8:0] of the bitstream's last word. trigger: "pin0" to "pin7" or "fabric"."""
+    """Bits [8:0] of the bitstream's last word, to record. trigger: "pin0" to "pin7" or "fabric"."""
     word = int(fabric) | post << 7
     if trigger is not None:
         source = 8 if trigger == "fabric" else int(trigger.removeprefix("pin"))
         word |= 1 << 1 | source << 2 | int(rising) << 6
     return word
+
+
+def replay_settings(
+    *,
+    loop: bool = False,
+    open_drain: bool = False,
+    trigger: str | None = None,
+    rising: bool = True,
+) -> int:
+    """The same, to play the memory on the PIO pins."""
+    start = settings(trigger=trigger, rising=rising, post=0)
+    return 1 << 9 | int(loop) << 11 | int(open_drain) << 12 | start
+
+
+def memory_settings(start: int = 0) -> int:
+    """The same, to give the memory to the design. It starts at this word."""
+    assert 0 <= start <= 255
+    return 2 << 9 | start << 11
+
+
+def time_codes(n: int) -> list[int]:
+    """Codes that add up to exactly n clocks, longest first."""
+    assert n > 0
+    codes = []
+    while n:
+        codes.append(max(c for c in range(256) if clocks(c) <= n))
+        n -= clocks(codes[-1])
+    return codes
+
+
+def replay_image(changes: list[tuple[int, int]], pins: int) -> bytes:
+    """Memory content that plays (clocks since the change before, levels) on some pins.
+
+    The first time is the wait at the start; with loop, also how long the last levels stay.
+    """
+    entries: list[int] = []
+    before = None
+    for wait, levels in changes:
+        codes = time_codes(wait) if wait else [0]
+        held = levels if before is None else before
+        entries += [c << 8 | held for c in codes[:-1]] + [codes[-1] << 8 | levels]
+        before = levels
+    if not 0 < len(entries) <= RING:
+        raise ValueError(f"{len(entries)} entries, the memory holds {RING}")
+    words = entries + [0] * (RING - len(entries)) + [pins << 8 | len(entries) - 1]
+    return b"".join(w.to_bytes(2, "big") for w in words)
 
 
 def clocks(code: int) -> int:

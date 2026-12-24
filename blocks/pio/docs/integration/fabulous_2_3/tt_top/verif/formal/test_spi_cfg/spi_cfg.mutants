@@ -5,18 +5,18 @@ blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
 
 # wrong header accepted
 blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
-- sh == 32'hFAB0_FAB1
-+ sh[31:1] == 31'h7D58_7D58
+- now == 32'hFAB0_FAB1
++ now[31:1] == 31'h7D58_7D58
 
 # end word ignored
 blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
-- rin.state = sh[20] ? DONE : DATA;
+- rin.state = now[20] ? DONE : DATA;
 + rin.state = DATA;
 
 # wrong end bit
 blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
-- sh[20] ? DONE
-+ sh[21] ? DONE
+- now[20] ? DONE
++ now[21] ? DONE
 
 # one row too few per frame
 blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
@@ -50,18 +50,18 @@ blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
 
 # wrong frame bit
 blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
-- & addr[19:0];
-+ & {addr[18:0], addr[19]};
+- (c < FAR ? addr[19:0] :
++ (c < FAR ? {addr[18:0], addr[19]} :
 
 # LSB first
 blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
-- sh <= {sh[30:0], mosi_s[1]};
-+ sh <= {mosi_s[1], sh[31:1]};
+- data[i] <= {data[i][30:0], last};
++ data[i] <= {last, data[i][31:1]};
 
 # data taken one clock early
 blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
-- sh <= {sh[30:0], mosi_s[1]};
-+ sh <= {sh[30:0], mosi_s[0]};
+- last <= mosi_s[1];
++ last <= mosi_s[0];
 
 # samples the falling edge
 blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
@@ -85,13 +85,13 @@ blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
 
 # address word lost
 blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
-- if (r.word && r.state == ADDR) addr <= sh;
-+ if (r.word && r.state == DATA) addr <= sh;
+- if (shift && r.state != DATA) begin
++ if (shift && r.state == DATA) begin
 
 # comes out of reset as if loaded
 blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
-- if (!rst_n) r <= '0;
-+ if (!rst_n) r <= '1;
+- if (!rst_n) q <= '0;
++ if (!rst_n) q <= '1;
 
 # frame count goes wrong after a CS_n pause
 blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
@@ -101,7 +101,7 @@ blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
 # second header restarts the loader
 blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
 - ADDR: begin
-+ ADDR: if (sh == 32'hFAB0_FAB1) rin.state = ADDR; else begin
++ ADDR: if (now == 32'hFAB0_FAB1) rin.state = ADDR; else begin
 
 # asynchronous reset instead of synchronous
 blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
@@ -117,3 +117,68 @@ blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
 blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
 - (|r.strobe) &&
 + (|{r.strobe, r.fire}) &&
+
+# data that looks like a header starts a load
+blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
+- end else if (r.word) begin
++ end if (r.word) begin
+
+# a bit later than its tick
+blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
+- assign host_bit = mosi_s[1];
++ assign host_bit = mosi_s[0];
+
+# ticks also without CS_n
+blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
+- assign tick = bit_in;
++ assign tick = sck_s[1] && !sck_s[2];
+
+# the fill does not end with CS_n
+blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
+- if (cs_s[1]) rin.fill = 1'b0;
++ ;
+
+# the wrong word starts a fill
+blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
+- now == 32'hFAB0_FABE
++ now == 32'hFAB0_FABC
+
+# only every second word is written
+blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
+- (r.bits[3:0] == 4'd15)
++ (r.bits == 5'd15)
+
+# FAB0FABD as data starts a read
+blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
+- && !r.fill && now ==
++ && now ==
+
+# the mode bits are not kept
+blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
+- settings = addr[18:0]
++ settings = {2'b00, addr[16:0]}
+
+# the first bit of a word moves on at once, during the strobe of the last frame
+blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
+- (bit_in && r.bits != '0)
++ bit_in
+
+# the last bit of a word stays behind
+blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
+- wire shift = r.word ||
++ wire shift =
+
+# the copy beside the far columns misses the last bit
+blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
+- far_n <= {far_n[18:0], !last};
++ if (!r.word) far_n <= {far_n[18:0], !last};
+
+# the copy is not inverted back
+blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
+- : ~far_n);
++ : far_n);
+
+# data goes on shifting in the address word
+blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
+- if (shift && r.state == DATA && r.row
++ if (shift && r.row

@@ -13,7 +13,7 @@
 
   "//": "PL_TARGET_DENSITY_PCT - You can increase this if Global Placement fails with error GPL-0302.",
   "//": "Users have reported that values up to 80 worked well for them.",
-  "PL_TARGET_DENSITY_PCT": 55,
+  "PL_TARGET_DENSITY_PCT": 58,
 
   "//": "CLOCK_PERIOD - Increase this in case you are getting setup time violations.",
   "//": "The value is in nanoseconds, so 20ns == 50MHz.",
@@ -51,8 +51,8 @@
         "*_slow_*": ["pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_256x8_c3_bm_bist_slow_1p08V_125C.lib"]
       },
       "instances": {
-        "ram.lo": { "location": [1104.48, 623.7], "orientation": "N" },
-        "ram.hi": { "location": [1401.6, 623.7], "orientation": "N" }
+        "ram.hi": { "location": [1104.48, 623.7], "orientation": "N" },
+        "ram.lo": { "location": [1401.6, 623.7], "orientation": "N" }
       }
     }
   },
@@ -64,8 +64,11 @@
   "//": "As in Tiny Tapeout's memory example: Magic reports errors inside IHP's memories; the precheck",
   "//": "runs the full KLayout deck instead. Its overlap check misreads the straps joined over them.",
   "RUN_MAGIC_DRC": 0,
-  "//": "The wires below the memories need nearly every track there.",
-  "GRT_ADJUSTMENT": 0.2,
+  "//": "Everything for the right memory and the PIO tile passes below the left memory, on nearly every",
+  "//": "track there. So the low byte, the pin levels, is on the PIO side (ram.lo right), the logic is",
+  "//": "built for area instead of speed, and little is held back (ADR 0043, Layout).",
+  "SYNTH_STRATEGY": "AREA 0",
+  "GRT_ADJUSTMENT": 0.1,
   "//": "More rounds than the default 3: antenna errors are only warnings in this flow.",
   "GRT_ANTENNA_REPAIR_ITERS": 10,
   "DRT_ANTENNA_REPAIR_ITERS": 10,
@@ -88,9 +91,10 @@
   "FP_MACRO_HORIZONTAL_HALO": 10,
   "FP_MACRO_VERTICAL_HALO": 10,
 
-  "//": "The fabric has no timing model here, so the load of its pins is not counted: leave margin.",
-  "DESIGN_REPAIR_MAX_CAP_PCT": 50,
-  "DESIGN_REPAIR_MAX_SLEW_PCT": 70,
+  "//": "The fabric has no timing model here, so the load of its pins is not counted: leave margin. And",
+  "//": "buffers are chosen for the direct way, but some wires go around the fabric, three times as long.",
+  "DESIGN_REPAIR_MAX_CAP_PCT": 70,
+  "DESIGN_REPAIR_MAX_SLEW_PCT": 85,
   "GRT_DESIGN_REPAIR_MAX_CAP_PCT": 40,
   "GRT_DESIGN_REPAIR_MAX_SLEW_PCT": 70,
 

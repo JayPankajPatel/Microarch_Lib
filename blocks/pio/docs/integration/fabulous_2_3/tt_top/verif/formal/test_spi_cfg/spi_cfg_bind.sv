@@ -4,7 +4,7 @@
 // The reference is FABulous's own configuration logic (../fabulous/, unchanged). Only the
 // part that turns pins into 32-bit words is ours: SPI mode 0, MSB first (Motorola SPI Block
 // User Guide V02.07, section 4.4.2 and figure 4-2), behind two flip-flops per pin.
-// See docs/adr/0025, 0032 and 0035.
+// See docs/adr/0025, 0032, 0035 and, for the word that fills the recorder's memory, 0043.
 
 `include "ma_sva.svh"
 
@@ -23,7 +23,9 @@ module spi_cfg_ref #(
     output logic [ROWS*32-1:0]  want_data,
     output logic [31:0]         shift,
     output logic [5:0]          nbits,
-    output logic                full
+    output logic                full,
+    output logic                half,         // 16 more bits are in
+    output logic                filling       // FAB0FABE was the last command, CS_n still low
 );
   logic [2:0] p1, p2;
   logic       sck_old;
@@ -36,20 +38,28 @@ module spi_cfg_ref #(
 
   always_ff @(posedge clk) begin
     full <= 1'b0;
+    half <= 1'b0;
     if (rising) shift <= {shift[30:0], p2[0]};
     if (p2[2]) nbits <= '0;
     else if (rising) begin
       nbits <= (nbits == 6'd31) ? 6'd0 : nbits + 6'd1;
       full  <= (nbits == 6'd31);
+      half  <= (nbits == 6'd31 || nbits == 6'd15);
     end
-    if (!rst_n) begin full <= 1'b0; nbits <= '0; end
+    if (!rst_n) begin full <= 1'b0; half <= 1'b0; nbits <= '0; end
   end
+  // Ours (ADR 0043): from the word FAB0FABE until CS_n is high the pins carry data for the memory, and
+  // FABULOUS's logic does not see any of it.
+  always_ff @(posedge clk)
+    if (!rst_n) filling <= 1'b0;
+    else if (filling) filling <= !p2[2];
+    else filling <= full && !started && shift == 32'hFAB0_FABE;
 
   logic [31:0] addr;
   logic        long_strobe;
   logic [4:0]  row_select;
   ConfigFSM #(.NumberOfRows(ROWS)) fsm (
-      .CLK(clk), .reset_n(rst_n), .write_data(shift), .write_strobe(full), .fsm_reset(1'b0),
+      .CLK(clk), .reset_n(rst_n), .write_data(shift), .write_strobe(full && !filling), .fsm_reset(1'b0),
       .frame_address_register(addr), .long_frame_strobe(long_strobe), .row_select(row_select)
   );
   for (genvar i = 0; i < ROWS; i++) begin : gen_row
@@ -82,7 +92,9 @@ module spi_cfg_checker #(
     input logic                done,
     input logic                synced,
     input logic                dump,
-    input logic [8:0]          settings,
+    input logic [18:0]         settings,
+    input logic                fill, fill_we,
+    input logic                tick, host_bit,
     input logic [ROWS*32-1:0]  frame_data,
     input logic [COLS*20-1:0]  frame_strobe,
     // internals, for the induction only
@@ -90,9 +102,11 @@ module spi_cfg_checker #(
     input logic [4:0]          row,
     input logic [4:0]          bits,
     input logic                word,
+    input logic                r_half,
     input logic                fire,
     input logic [1:0]          strobe,
-    input logic [31:0]         sh,
+    input logic                last,
+    input logic [19:0]         far_n,
     input logic [31:0]         held_addr,
     input logic [2:0]          sck_s,
     input logic [1:0]          cs_s,
@@ -108,7 +122,7 @@ module spi_cfg_checker #(
   end
   wire off = !rst_n || !f_reset;
 
-  logic ended, started, full;
+  logic ended, started, full, half, filling;
   logic [31:0] shift;
   logic [5:0] nbits;
   logic [COLS*20-1:0] want_strobe;
@@ -140,10 +154,16 @@ module spi_cfg_checker #(
   `MA_ASSERT_SVA(SyncedMeansHeader, synced == started, clk, off)
   // Ours (recorder.sv): FAB0FABD before the header asks for the recorder's memory, and the
   // low bits of the end word are its settings.
-  `MA_ASSERT_SVA(DumpMeansReadWord, dump == (full && !started && shift == 32'hFAB0_FABD), clk, off)
-  logic [8:0] f_settings;
-  always_ff @(posedge clk) if (full && !ended) f_settings <= shift[8:0];
+  `MA_ASSERT_SVA(DumpMeansReadWord, dump == (full && !started && !filling && shift == 32'hFAB0_FABD), clk, off)
+  logic [18:0] f_settings;
+  always_ff @(posedge clk) if (full && !ended) f_settings <= shift[18:0];
   `MA_ASSERT_SVA(SettingsFromEndWord, !done || settings == f_settings, clk, off)
+  // Ours, ADR 0043: after FAB0FABE every 16 bits are a word of the memory, until CS_n rises. An unfinished one
+  // is not written. The recorder gets the bits one by one; which word they become is proven there (test_recorder).
+  `MA_ASSERT_SVA(FillsEveryHalf, fill == filling && fill_we == (filling && half), clk, off)
+  `MA_ASSERT_SVA(PassesEveryBit, tick == ref_i.rising && (!tick || host_bit == ref_i.p2[0]), clk, off)
+  // It is no load: nothing is configured, no design starts, and the header is still to come.
+  `MA_ASSERT_SVA(FillLeavesTheFabricAlone, !(fill || fill_we) || (!done && !synced && frame_strobe == '0 && !dump), clk, off)
   // 6, 7. Ours, ADR 0032: once loaded, the pins cannot change anything until reset.
   // Also in the clock in which rst_n goes low: reset does nothing before a clock edge (ADR 0035).
   `MA_ASSERT_SVA(DoneStays, f_first || !$past(rst_n && done) || done, clk, 1'b0)
@@ -151,7 +171,7 @@ module spi_cfg_checker #(
   `MA_ASSERT_SVA(NoStrobeOnceDone, !done || frame_strobe == '0, clk, off)
   // 8. Ours, ADR 0035: from the clock edge after rst_n goes low, nothing is loaded or written.
   `MA_ASSERT_SVA(OffAfterResetEdge,
-                 f_first || $past(rst_n) || (!done && !synced && frame_strobe == '0), clk, 1'b0)
+                 f_first || $past(rst_n) || (!done && !synced && frame_strobe == '0 && !fill && !fill_we), clk, 1'b0)
 
   // ---- Can it happen at all? ----
   // A rule about something that never happens proves nothing.
@@ -183,7 +203,34 @@ module spi_cfg_checker #(
   `MA_COVER_SVA(LastFrameOfLastColumnWritten, frame_strobe[COLS*20-1], clk, off)
   `MA_COVER_SVA(RowsDiffer, frame_strobe != '0 && frame_data == 64'hDEAD_BEEF_1234_5678, clk, off)
   `MA_COVER_SVA(LoadedAfterAFrame, done && f_frames == 1, clk, off)
+`elsif COVER_FILL
+  // The command, two words that look like a header and an end word, CS_n high, then a real header.
+  localparam logic [95:0] FILL = {32'hFAB0_FABE, 32'hFAB0_FAB1, 32'h0010_0000};
+  localparam logic [31:0] LOAD = 32'hFAB0_FAB1;
+  // verilator lint_off PROCASSINIT
+  logic [8:0] f_t = '0;
+  logic f_wrote = 1'b0;
+  logic [2:0] f_words = '0;
+  // verilator lint_on PROCASSINIT
+  always @(posedge clk) begin
+    if (f_t != '1) f_t <= f_t + 1'b1;
+    if (f_reset && fill_we) f_words <= f_words + 3'd1;
+    if (f_reset && fill_we && f_words == 3'd3) f_wrote <= 1'b1;
+  end
+  wire [8:0] f_fill_bit = (f_t - 9'd4) >> 1, f_load_bit = (f_t - 9'd210) >> 1;
+  wire f_fill = f_t >= 4 && f_fill_bit < 96, f_load = f_t >= 210 && f_load_bit < 32;
+  always @(posedge clk) begin
+    assume (rst_n == (f_t != 0));
+    assume (cs_n == !(f_fill || f_load));
+    assume (sck == ((f_fill || f_load) && f_t[0]));
+    assume (mosi == ((f_fill && FILL[7'd95-f_fill_bit[6:0]]) || (f_load && LOAD[5'd31-f_load_bit[4:0]])));
+  end
+  `MA_COVER_SVA(FirstWordFilled, fill_we && f_words == 0 && shift[15:0] == 16'hFAB0, clk, off)
+  `MA_COVER_SVA(HeaderAsData, fill_we && f_words == 1 && shift[15:0] == 16'hFAB1 && !synced, clk, off)
+  `MA_COVER_SVA(FourWordsFilled, f_wrote, clk, off)
+  `MA_COVER_SVA(LoadsAfterAFill, f_wrote && synced && !fill, clk, off)
 `elsif COVER_RELOAD  // the chip's own covers, ../test_tt_top
+`elsif COVER_MODES
 `else
   `MA_COVER_SVA(PausedInsideAWord, f_paused, clk, off)
   `MA_COVER_SVA(WordComplete, word, clk, off)
@@ -195,8 +242,15 @@ module spi_cfg_checker #(
   wire       writing = fire || strobe != 0;
   `MA_ASSERT_SVA(AuxPins, pins_agree, clk, f_first)
   `MA_ASSERT_SVA(AuxBits, nbits == {1'b0, bits} && full == word, clk, off)
-  `MA_ASSERT_SVA(AuxShift, (bits == 0 && !word) || ((sh ^ shift) & ~('1 << (word ? 32 : int'(bits)))) == '0,
+  `MA_ASSERT_SVA(AuxFill, fill == filling && r_half == half && (!filling || (fsm_state == 0 && !ended)),
                  clk, off)
+  // The bits of an unfinished word are in the register it is for, but for the last one, which waits.
+  wire [5:0]  f_in = word ? 6'd32 : {1'b0, bits};
+  wire [31:0] f_reg = state == 2'd2 ? frame_data[(int'(row) - 1)*32+:32] : held_addr;
+  `MA_ASSERT_SVA(AuxShift, f_in == 0 || (last == shift[0] && ((f_reg ^ (shift >> 1)) & ~('1 << (f_in - 6'd1))) == '0),
+                 clk, off)
+  `MA_ASSERT_SVA(AuxFar, (state == 2'd2 || writing) ? far_n == ~held_addr[19:0] :
+                 (f_in == 0 || ((far_n ^ ~held_addr[19:0]) & ~('1 << (f_in - 6'd1))) == '0), clk, off)
   // ConfigFSM's UNSYNCED, SYNC_HEADER, WRITE_FRAME_DATA are our HEADER, ADDR, DATA.
   `MA_ASSERT_SVA(AuxState, fsm_state != 2'd3 && state == (ended ? 2'd3 : fsm_state) && (!ended || fsm_state == 0),
                  clk, off)
@@ -210,13 +264,15 @@ module spi_cfg_checker #(
   `MA_ASSERT_SVA(AuxStrobe, fire == ref_i.fsm.frame_strobe && strobe[0] == ref_i.fsm.old_frame_strobe &&
                  (strobe != 0) == ref_i.long_strobe, clk, off)
   // A write is over long before the next word can be complete.
-  `MA_ASSERT_SVA(AuxGap, (!fire || (bits == 0 && !word)) && (strobe == 0 || (bits <= 1 && !word)), clk, off)
-  `MA_ASSERT_SVA(AuxOneWriteAtATime, $countones({fire, strobe}) <= 1 && (!writing || !done), clk, off)
+  `MA_ASSERT_SVA(AuxGap, (!fire || (bits == 0 && !word)) && (strobe == 0 || (bits <= 1 && !word)) &&
+                 (!(word || (strobe[0] && bits == 1)) || sck_s[2]), clk, off)
+  `MA_ASSERT_SVA(AuxOneWriteAtATime, $countones({fire, strobe}) <= 1 && (!writing || state == 2'd1), clk, off)
 endmodule : spi_cfg_checker
 
 bind spi_cfg spi_cfg_checker #(.ROWS(ROWS), .COLS(COLS)) u_chk (
     .clk(clk), .rst_n(rst_n), .cs_n(cs_n), .sck(sck), .mosi(mosi),
-    .done(done), .synced(synced), .dump(dump), .settings(settings), .frame_data(frame_data), .frame_strobe(frame_strobe),
+    .done(done), .synced(synced), .dump(dump), .settings(settings), .fill(fill), .fill_we(fill_we),
+    .tick(tick), .host_bit(host_bit), .r_half(r.half), .frame_data(frame_data), .frame_strobe(frame_strobe),
     .state(r.state), .row(5'(r.row)), .bits(r.bits), .word(r.word), .fire(r.fire),
-    .strobe(r.strobe), .sh(sh), .held_addr(addr), .sck_s(sck_s), .cs_s(cs_s), .mosi_s(mosi_s)
+    .strobe(r.strobe), .last(last), .far_n(far_n), .held_addr(addr), .sck_s(sck_s), .cs_s(cs_s), .mosi_s(mosi_s)
 );

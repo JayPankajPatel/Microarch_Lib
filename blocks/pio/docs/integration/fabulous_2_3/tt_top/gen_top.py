@@ -44,6 +44,10 @@ print(f"""`default_nettype none
 // [4] strobe, [5] trigger (see blocks/pio/rtl/recorder.sv). After the next reset, the word FAB0FABD
 // on the loader's pins makes the chip send the recording on uo_out[1], a bit per SCK, until CS_n rises.
 //
+// Its memory can be filled first (FAB0FABE) and has two other uses, chosen by bits [10:9] of the
+// bitstream's last word (ADR 0043): 1 a player drives PIO pins from it, 2 it belongs to the design, which
+// uses it through uo_out and gets its data on pads in 4 to 1, in place of ui_in[4:1].
+//
 // The fabric's flip-flops have no start value. Pad 0 is the design's active-low reset: the
 // chip holds it low until 16 clocks after the bitstream is complete, then ui_in[0] drives it.
 module tt_um_jaypankajpatel_pio_fabric (
@@ -61,7 +65,7 @@ module tt_um_jaypankajpatel_pio_fabric (
     always @(posedge clk) rst_s <= {{rst_s[0], rst_n}};
 
     wire done, synced, dump, tick, idle, sout;
-    wire [8:0] settings;
+    wire [18:0] settings;
     wire [7:0] pad_out, pin_out, pin_oe;
     wire [{rows * 32 - 1}:0] frame_data;
     wire [{cols * 20 - 1}:0] frame_strobe;
@@ -69,36 +73,86 @@ module tt_um_jaypankajpatel_pio_fabric (
     // until the reset has reached `done`.
     wire run = &rst_s;
     wire on = run & done;
+    wire replaying = on & settings[10:9] == 2'd1;
+    wire streaming = on & settings[10:9] == 2'd2;
     assign uo_out = on ? pad_out : {{6'b0, run & sout, run & synced}};
     // The enable alone turns a pin off. Gating the value too makes them race: a high pin can
     // then pulse low on its way off (ADR 0040).
-    assign uio_out = pin_out;
-    assign uio_oe = pin_oe & {{8{{on}}}};
+    // A pin is the player's or the design's for a whole run. It changes hands while it is off: before a
+    // replay all pins wait until the player knows which ones are its own. The player's enables are already 0 on the others.
+    wire [7:0] play_mask, play_out, play_oe;
+    wire play_ready;
+    assign uio_out = (play_mask & play_out) | (~play_mask & pin_out);
+    assign uio_oe = (play_oe | (~play_mask & pin_oe)) & {{8{{on & (!replaying | play_ready)}}}};
     wire _unused = ena;
 
     reg [4:0] hold;  // bit 4: the design's reset is released
     always @(posedge clk)
         if (!done) hold <= 5'd0;
         else if (!hold[4]) hold <= hold + 5'd1;
-    wire [7:0] pad_in = {{ui_in[7:1], ui_in[0] & hold[4] & done}};
+    wire [3:0] stream_q;
+    wire [7:0] pad_in = {{ui_in[7:5], streaming ? stream_q : ui_in[4:1], ui_in[0] & hold[4] & done}};
 
+    wire fill, fill_we, host_bit;
     spi_cfg #(.ROWS({rows}), .COLS({cols})) loader (
         .clk(clk), .rst_n(rst_s[1]), .cs_n(ui_in[5]), .sck(ui_in[6]), .mosi(ui_in[7]),
         .done(done), .synced(synced), .dump(dump), .tick(tick), .idle(idle), .settings(settings),
+        .fill(fill), .fill_we(fill_we), .host_bit(host_bit),
         .frame_data(frame_data), .frame_strobe(frame_strobe)
     );
 
-    wire [7:0] mem_addr;
-    wire [15:0] mem_wdata, mem_rdata;
-    wire mem_we, mem_re;
-    recorder recorder (
-        .clk(clk), .rst_n(rst_s[1]), .run(on & hold[4]), .cfg(settings), .pins(uio_in),
-        .fab_data(pad_out[3:0]), .fab_strobe(pad_out[4]), .fab_trigger(pad_out[5]),
-        .dump(dump), .dump_tick(tick), .stop_dump(idle | synced), .sout(sout),
-        .mem_addr(mem_addr), .mem_wdata(mem_wdata), .mem_we(mem_we), .mem_re(mem_re), .mem_rdata(mem_rdata)
+    wire [15:0] mem_rdata;
+    // The pins, the trigger and the time, for the recorder or the player.
+    wire [7:0] levels, age;
+    wire changed, fires, rec_count, rec_restart, play_count, play_restart;
+    pin_watch watch (
+        .clk(clk), .rst_n(rst_s[1]), .pins(uio_in), .fab_trigger(pad_out[5]), .trig({{settings[5:2], settings[6]}}),
+        .count(rec_count | play_count), .restart(rec_restart | play_restart),
+        .levels(levels), .changed(changed), .fires(fires), .age(age)
     );
+
+    wire [7:0] rec_addr;
+    wire [15:0] rec_wdata;
+    wire rec_we, rec_re;
+    recorder recorder (
+        .clk(clk), .rst_n(rst_s[1]), .run(on & hold[4] & !replaying & !streaming), .cfg(settings[8:0]),
+        .levels(levels), .changed(changed), .fires(fires), .age(age), .count(rec_count), .restart(rec_restart),
+        .fab_data(pad_out[3:0]), .fab_strobe(pad_out[4]),
+        .dump(dump), .dump_tick(tick), .stop_dump(idle | synced), .sout(sout),
+        .fill(fill), .fill_we(fill_we & run), .host_bit(host_bit),
+        .mem_addr(rec_addr), .mem_wdata(rec_wdata), .mem_we(rec_we), .mem_re(rec_re), .mem_rdata(mem_rdata)
+    );
+
+    wire [7:0] play_addr;
+    wire play_re;
+    replay player (
+        .clk(clk), .rst_n(rst_s[1]), .enable(replaying), .run(replaying & hold[4]), .loop(settings[11]),
+        .open_drain(settings[12]), .wait_trigger(settings[1]),
+        .fires(fires), .age(age), .count(play_count), .restart(play_restart),
+        .mask(play_mask), .ready(play_ready), .pin_out(play_out), .pin_oe(play_oe),
+        .mem_addr(play_addr), .mem_re(play_re), .mem_rdata(mem_rdata)
+    );
+
+    wire [7:0] stream_addr;
+    wire [15:0] stream_wdata;
+    wire [3:0] stream_mask;
+    wire stream_we, stream_re;
+    mem_stream stream (
+        .clk(clk), .rst_n(rst_s[1]), .enable(streaming), .run(streaming & hold[4]), .start(settings[18:11]),
+        .nibble(pad_out[3:0]), .write(pad_out[4]), .next(pad_out[5]), .set(pad_out[6]), .rewind(pad_out[7]),
+        .q(stream_q), .mem_addr(stream_addr), .mem_wdata(stream_wdata), .mem_mask(stream_mask),
+        .mem_we(stream_we), .mem_re(stream_re), .mem_rdata(mem_rdata)
+    );
+
+    // One of the three at a time. The recorder also has the memory while nothing is loaded, for the host. A
+    // replay never writes: then the recorder does not run.
+    wire [7:0] mem_addr = replaying ? play_addr : streaming ? stream_addr : rec_addr;
+    wire [15:0] mem_wdata = streaming ? stream_wdata : rec_wdata;
+    wire [3:0] mem_mask = streaming ? stream_mask : 4'hF;
+    wire mem_we = streaming ? stream_we : rec_we;
+    wire mem_re = replaying ? play_re : streaming ? stream_re : rec_re;
     recorder_ram ram (
-        .clk(clk), .addr(mem_addr), .wdata(mem_wdata), .we(mem_we), .re(mem_re), .rdata(mem_rdata)
+        .clk(clk), .addr(mem_addr), .wdata(mem_wdata), .we(mem_we), .re(mem_re), .mask(mem_mask), .rdata(mem_rdata)
     );
 
     // The outer 32 bits at each end feed the termination rows, which hold no config. They

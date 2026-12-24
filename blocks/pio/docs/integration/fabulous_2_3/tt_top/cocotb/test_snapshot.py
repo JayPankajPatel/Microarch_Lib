@@ -5,7 +5,6 @@ What the snapshot shows is compared with what the bus partners saw on the same p
 
 from __future__ import annotations
 
-import os
 import random
 
 import cocotb
@@ -17,7 +16,7 @@ from test_chip import FAST, ChipTB
 
 from tt_chip_tb import SpiRecorder
 
-READ = 0xFAB0_FABD
+READ, FILL = 0xFAB0_FABD, 0xFAB0_FABE
 SCK, MOSI, MISO, CS_N = 1, 2, 4, 8  # pads of the SPI designs
 
 
@@ -44,6 +43,15 @@ class SnapshotTB(ChipTB):
         self.dut.ui_in.value = self.PADS | self.CS_N
         await self.reset(low_clocks)
         await self.clocks(4)
+
+    async def fill(self, image: bytes, half: int = 2) -> None:
+        """SCK = clk/4, the fastest the loader takes. Nothing may move on the chip's pins."""
+        await self.word(FILL, half)
+        for i in range(0, len(image), 4):
+            assert await self.word(int.from_bytes(image[i : i + 4], "big"), half) == 0
+            assert int(self.dut.uo_out.value) == 0, "taken as a command"
+        self.dut.ui_in.value = self.PADS | self.CS_N
+        await self.clocks(8)
 
     async def read(self, half: int = 4) -> bytes:
         assert await self.word(READ, half) == 0
@@ -204,18 +212,20 @@ async def reset_without_a_recording(dut):
     """Only the reset that ends a recording writes the header."""
     tb = SnapshotTB(dut)
     await tb.begin()
-    before = await tb.read()
+    image = random.randbytes(
+        512
+    )  # nothing resets a memory: without this it holds anything
+    await tb.fill(image)
     await tb.stop()
-    assert (await tb.read())[-2:] == before[-2:], (
-        "a reset without a recording wrote a header"
-    )
+    assert await tb.read() == image, "a reset without a recording wrote"
 
 
-@cocotb.test(skip=os.environ.get("GATES") == "yes")  # looks at an RTL signal
+@cocotb.test()
 async def cs_rises_right_after_the_command(dut):
     """CS_n goes high one clock after the command's last bit: the chip must not start sending."""
     tb = SnapshotTB(dut)
     await tb.begin()
+    await tb.fill(b"\xff" * 512)
     for i in range(31, -1, -1):
         data = tb.PADS | (tb.MOSI if READ >> i & 1 else 0)
         dut.ui_in.value = data
@@ -225,4 +235,4 @@ async def cs_rises_right_after_the_command(dut):
     dut.ui_in.value = tb.PADS | tb.CS_N
     for _ in range(10):
         await FallingEdge(dut.clk)
-        assert int(dut.chip.recorder.mem_re.value) == 0, "started a read"
+        assert int(dut.uo_out.value) == 0, "started to send"

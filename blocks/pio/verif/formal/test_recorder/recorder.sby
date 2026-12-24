@@ -17,14 +17,18 @@ cover: smtbmc z3
 full: smtbmc --unroll z3
 
 [script]
-prove: read_slang -D FORMAL -Icommon/rtl recorder.sv recorder_bind.sv --top recorder
-cover: read_slang -D FORMAL -Icommon/rtl recorder.sv recorder_bind.sv --top recorder
-full: read_slang -D FORMAL -D COVER_FULL -Icommon/rtl recorder.sv recorder_bind.sv --top recorder
-prep -top recorder
-# A missing bind file is silent; this turns it into an ERROR (ADR 0025). 17 asserts and 5 covers.
-select -assert-count 22 t:$check */u_rec_chk.* %i
+prove: read_slang -D FORMAL -Icommon/rtl pin_watch.sv recorder.sv recorder_fv.sv recorder_bind.sv --top recorder_fv
+cover: read_slang -D FORMAL -Icommon/rtl pin_watch.sv recorder.sv recorder_fv.sv recorder_bind.sv --top recorder_fv
+full: read_slang -D FORMAL -D COVER_FULL -Icommon/rtl pin_watch.sv recorder.sv recorder_fv.sv recorder_bind.sv --top recorder_fv
+prep -top recorder_fv
+# A missing bind file is silent; this turns it into an ERROR (ADR 0025). 21 asserts, and 6 covers or 5 for the far ones.
+prove: select -assert-count 27 t:$check */u_rec_chk.* %i
+cover: select -assert-count 27 t:$check */u_rec_chk.* %i
+full: select -assert-count 26 t:$check */u_rec_chk.* %i
 
 [files]
+blocks/pio/rtl/pin_watch.sv
 blocks/pio/rtl/recorder.sv
+blocks/pio/verif/formal/test_recorder/recorder_fv.sv
 blocks/pio/verif/formal/test_recorder/recorder_bind.sv
 common/rtl common/rtl

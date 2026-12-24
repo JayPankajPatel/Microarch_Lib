@@ -20,6 +20,7 @@ from cocotbext.uart import UartSink, UartSource
 from tt_chip_tb import SpiRecorder, TinyTapeoutTB
 
 BUILD = Path(os.environ["BUILD"])
+GATES = os.environ.get("GATES") == "yes"  # the netlist after layout
 END_WORD = 1 << 20
 CLK_HZ = 50_000_000
 FAST, SLOW = CLK_HZ // 8, 115_200  # UART rates of the SPI and the I2C bridges
@@ -173,6 +174,8 @@ async def reload_after_reset(dut):
 def check_off(tb: ChipTB) -> None:
     """Outputs off, and the design in reset unless the chip is still loaded."""
     tb.assert_quiet()
+    if GATES:  # a netlist has no such signals
+        return
     chip = tb.dut.chip
     assert int(chip.done.value) or not int(chip.pad_in.value) & 1, "not in reset"
 
@@ -199,5 +202,5 @@ async def reset_works_at_any_length(dut):
                 dut.rst_n.value = 1
                 await Timer(1, "ns")
                 check_off(tb)
-        assert not int(dut.chip.done.value), "a short reset was missed"
+        assert GATES or not int(dut.chip.done.value), "a short reset was missed"
         await tb.clocks(4)

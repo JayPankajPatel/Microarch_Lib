@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-23
 ---
 
@@ -115,7 +115,9 @@ the new address can be taken a fixed number of clock edges after the one that ra
 | Time FF | 507,904 clocks. In a recording it means "that or longer". |
 | Loop | Give entry 0 the time that the last levels should stay. A recording has 0 there. |
 | `last` = 255 | Counts as 254. Word 255 is never played. |
-| First entry | A pin's level is there a clock before its enable, or it would drive the old level for an instant. |
+| First entry | Its levels are there before any enable goes on, or a pin would drive the old level for an instant. No clock is lost: the player reads the header and entry 0 while the design is held in reset. |
+| Trigger | Entry 0 with time 0 is on the pins with the 3rd clock edge that sees the pin's new level (two flip-flops synchronize it), or the 2nd that sees `uo_out[5]`. |
+| Changing hands | In a replay all PIO pins stay off until the player has read which ones are its own. So a pin changes hands only while it is off. |
 | Reset during a replay | Only the enables go off, the levels stay (ADR 0040). |
 | Two drivers | A pin is the player's or the PIO's for the whole run. With open drain the player never drives high, as I2C needs. |
 | Data that looks like a command | After `FAB0FABE` everything up to `CS_n` high is data, `FAB0FAB1` too. |
@@ -125,9 +127,47 @@ the new address can be taken a fixed number of clock edges after the one that ra
 | Several strobes in one clock | The first of rewind, set address, write, next. So the memory never gets two accesses. |
 | Counting past word 255 | On to word 0, not to the start address. |
 | `ui_in[0]` resets the design alone | The address stays. The design rewinds. |
-| Chip reset | Nothing is written, except the recorder's header, and that only when it was recording. |
+| Chip reset | Nothing is written, except by a recorder that was recording: its header, and possibly one last entry in the clock before. |
 | `FAB0FABD` after any mode | Reads the memory as it is: after replay what was loaded, after a design what it wrote. The next design can use it too. |
 | Memory never written | Unknown content, like after power-up. |
+
+### Layout
+
+The first version did not fit: 7,050 places needed more wires than there are, and 624 were left after its logic had been made smaller. All
+of them were in one place. Every wire to the right memory and to the PIO tile passes below the left memory, in a gap about 50 um high,
+half of it taken by the power bars. The chip with only the recorder had filled that gap already. The final layout has 1 left, and none after detailed routing.
+
+What made it fit is fewer wires through the gap, not fewer gates:
+
+- **The loader's registers take their bits one by one.** Before, a common 32-bit shift register held each word, and buses took it
+  to the address and data registers at the far ends of the chip. Now each of them shifts by itself, and the common one is gone. The two
+  columns behind the gap have a copy of the 20 frame bits beside them, fed by one wire. The first bit of a word waits for
+  the second, so a finished word stands still while its frame is written (`SCK` up to clk/4).
+- **The recorder does the filling.** Its 16-bit shift register and its address counter are idle while nothing is loaded. The loader hands
+  over single bits instead of 16 bits of data and 8 of address.
+- **The memory with the low byte is the right one.** That byte is the pin levels, and the PIO pins are on that side.
+- **One pin watcher** (`pin_watch.sv`) for recorder and player: synchronizers, trigger and the count of time.
+- The memories' unused self-test inputs get the signal of the pin beside them instead of a constant from far away.
+- Synthesis for area (`AREA 0`), because the strip has time to spare at 50 MHz and no room.
+
+The gap stays nearly full, so a small change of the source can need another placement density or synthesis strategy. Expect
+to try several.
+
+One rule came out of it. **The loader's state registers are a module that synthesis must keep** (`spi_cfg_state`). Otherwise `AREA` mixes the
+synchronous reset into a counter bit, as `!(b | !b)`: 0 on the chip, but unknown forever in a simulation that starts with unknown
+values, and then no test runs on the netlist. No choice of settings prevented it reliably.
+
+Tried without success: other places for the memories (1,890 to 4,135), less dense placement (4,694 and more). Rejected on
+paper: counters built as shift registers with feedback (LFSR). They save speed, not area, and an address must count in order.
+
+### Faults found on the way
+
+- **Reading at `SCK` = clk/4 gave a wrong first bit.** The memory's data came a clock too late, and the bit was what its output still held. The
+  layout before this record has it too. Now the recorder reads word 0 ahead while nothing records (`first_bit_at_full_speed`).
+- **Five of the bridges kept data in registers without a reset.** On the netlist their first byte could be unknown. Now all have one, on the
+  flip-flops' reset pins, and their bitstreams are new.
+- The netlist tests had not shown it, because they ran one after the other in one simulation. Each now runs alone.
+- The pins of a replay open one clock after the player knows which are its own. Before, both changed in the same clock, and an enable could have pulsed.
 
 ### Consequences
 
@@ -137,24 +177,36 @@ the new address can be taken a fixed number of clock edges after the one that ra
 - Bad: one use at a time. A replay cannot be recorded by the chip that plays it.
 - Bad: 4 of the 8 general inputs are gone while a design uses the memory, and `uo_out` shows its traffic.
   It is not hidden: that would put a gate into every output's path.
-- Bad: a multiplexer in front of pad in 4:1 and behind the PIO pins. The delay of `spi_fault` has to be measured again.
-- Bad: the layout has to be made and checked again.
+- Bad: a multiplexer in front of pad in 4:1 and behind the PIO pins. `spi_fault` now takes 13.1 ns from pin to pin (slow corner) instead of 11.5.
 
 ### Confirmation
 
-Not built yet. This record fixes the interfaces first. To be shown before it is accepted: unit tests against
-a reference in Python, proofs, planted bugs, and the whole chip on RTL and on the netlist of a clean layout.
+2026-12-24, on RTL and on the netlist of a clean layout.
+
+- Unit tests against references in Python: 7 of the player, clock by clock, with every time code from 00
+  to A0 and FF, and 5 of the stream with random strobes.
+- Proven by induction, for all 255 entries, all times and all 1,024 addresses: 26 asserts on the player, 19 on
+  the stream, 21 on the recorder with the host's fill, 29 on the loader, 46 on the chip with a fabric and a memory that may do anything. Every cover is reached.
+- Injected bugs noticed: 23 player, 21 stream, 26 recorder, 37 loader, 49 chip.
+- What the player and stream proofs assume about their surroundings is proven on the chip.
+- Through the chip's pins (`cocotb/test_memory.py`): fill and read back with commands among the data; an SPI burst
+  recorded, changed, and replayed to an SPI target clock for clock; an open-drain loop; a start by a pin; and
+  `bridges/uart_memo.v` (19 logic cells, 55 MHz at the slow corner), which plays what the host left, stores what it hears and plays that.
+- All 33 chip tests pass on RTL, and on the netlist after layout with gates everywhere: each alone, with three random seeds (99 of 99).
+- Layout: LibreLane 3.1.0, Tiny Tapeout's precheck 10 of 10. No routing, antenna, slew, capacitance or fanout violation, layout equals
+  netlist, 5.8 ns to spare at 50 MHz in the slow corner. Supply drop 10.7 mV, currents at most 87% of IHP's limits.
+- The proofs found two faults: pin values changed once more when the enable went away early, and no rule
+  noticed a read that went on during a fill. Writing them showed a third: masked pins changed hands without a guarantee that they were off.
+  A fourth came with the recorder's fill: a read right after a full fill would have blocked the next one.
+- The loader with its new registers is still equal to FABulous's own logic, on every clock and for any traffic (ADR 0032, 0035).
 
 The fabric this is written for is that of the last layout, `eFPGA.gds` SHA-256 `febac62aa609398359b6404e7aa3cbb0f44ab9209fa1ab09ee8f33a87b3e737f`. It must be the same in the next one.
 
 ## Affected Files
 
-- `docs/adr/0043-one-memory-three-uses.md`
-
-Planned:
-
-- `blocks/pio/rtl/`: a replay module and a stream module; `recorder.sv` stays as it is
-- `blocks/pio/docs/integration/fabulous_2_3/tt_top/`: `spi_cfg.sv`, `gen_top.py`, `recorder_ram.v` (writes 4 bits with the memories' bit mask)
+- `blocks/pio/rtl/replay.sv`, `mem_stream.sv`, `pin_watch.sv` (taken out of `recorder.sv`), `recorder.sv`
+- `blocks/pio/docs/integration/fabulous_2_3/tt_top/`: `spi_cfg.sv`, `gen_top.py`, `recorder_ram.v` (writes 4 bits with the memories' bit mask), `config.json`, `verif/formal/`, `cocotb/test_memory.py`; `bridges/uart_memo.v`
+- `blocks/pio/verif/tb/test_replay/`, `test_mem_stream/`, `blocks/pio/verif/formal/test_replay/`, `test_mem_stream/`
 - `blocks/pio/sw/snapshot.py`
 
 ## More Information

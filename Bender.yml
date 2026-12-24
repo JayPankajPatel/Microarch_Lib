@@ -20,7 +20,10 @@ sources:
       - blocks/pio/rtl/pio_pkg.sv
       - blocks/pio/rtl/pio_core.sv
       - blocks/pio/rtl/pio_bel.sv
+      - blocks/pio/rtl/pin_watch.sv
       - blocks/pio/rtl/recorder.sv
+      - blocks/pio/rtl/mem_stream.sv
+      - blocks/pio/rtl/replay.sv
       - blocks/stochastic/pnr/*.sv
       - blocks/stochastic/rtl/*.sv
 

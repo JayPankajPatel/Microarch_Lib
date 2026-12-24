@@ -20,18 +20,18 @@ blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_jaypankajpatel_pio_fabric.
 
 # output enables not gated
 blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_jaypankajpatel_pio_fabric.v
-- assign uio_oe = pin_oe & {8{on}};
-+ assign uio_oe = pin_oe;
+- & {8{on & (!replaying | play_ready)}};
++ ;
 
 # pin values gated again: they race with the enables
 blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_jaypankajpatel_pio_fabric.v
-- assign uio_out = pin_out;
-+ assign uio_out = pin_out & {8{on}};
+- | (~play_mask & pin_out);
++ | (~play_mask & pin_out & {8{on}});
 
 # two pin values swapped
 blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_jaypankajpatel_pio_fabric.v
-- assign uio_out = pin_out;
-+ assign uio_out = {pin_out[7:2], pin_out[0], pin_out[1]};
+- | (~play_mask & pin_out);
++ | (~play_mask & {pin_out[7:2], pin_out[0], pin_out[1]});
 
 # pads not gated
 blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_jaypankajpatel_pio_fabric.v
@@ -40,8 +40,8 @@ blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_jaypankajpatel_pio_fabric.
 
 # two enables swapped
 blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_jaypankajpatel_pio_fabric.v
-- assign uio_oe = pin_oe & {8{on}};
-+ assign uio_oe = {pin_oe[7:2], pin_oe[0], pin_oe[1]} & {8{on}};
+- | (~play_mask & pin_oe))
++ | (~play_mask & {pin_oe[7:2], pin_oe[0], pin_oe[1]}))
 
 # header flag shown during reset
 blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_jaypankajpatel_pio_fabric.v
@@ -75,8 +75,8 @@ blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_jaypankajpatel_pio_fabric.
 
 # two input pads swapped
 blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_jaypankajpatel_pio_fabric.v
-- {ui_in[7:1], 
-+ {ui_in[7:3], ui_in[1], ui_in[2], 
+- : ui_in[4:1], 
++ : {ui_in[4:3], ui_in[1], ui_in[2]}, 
 
 # reset counter keeps its old value
 blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_jaypankajpatel_pio_fabric.v
@@ -125,12 +125,12 @@ blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_jaypankajpatel_pio_fabric.
 
 # a read starts although CS_n is already high
 blocks/pio/rtl/recorder.sv
-- end else if (dump && !stop_dump) begin
-+ end else if (dump) begin
+- end else if (dump && !stop_dump && !fill) begin
++ end else if (dump && !fill) begin
 
 # records before a design is loaded
 blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_jaypankajpatel_pio_fabric.v
-- .run(on & hold[4])
+- .run(on & hold[4] & !replaying & !streaming)
 + .run(run)
 
 # recorder reset by the raw pin
@@ -140,15 +140,105 @@ blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_jaypankajpatel_pio_fabric.
 
 # recorder listens to the wrong pads
 blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_jaypankajpatel_pio_fabric.v
-- .fab_strobe(pad_out[4]), .fab_trigger(pad_out[5])
-+ .fab_strobe(pad_out[5]), .fab_trigger(pad_out[4])
+- .fab_strobe(pad_out[4]),
++ .fab_strobe(pad_out[5]),
 
 # the header asks for the memory too
 blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
-- r.state == HEADER && sh == 32'hFAB0_FABD
-+ r.state == HEADER && sh[31:4] == 28'hFAB0_FAB
+- r.state == HEADER && !r.fill && now == 32'hFAB0_FABD
++ r.state == HEADER && !r.fill && now[31:4] == 28'hFAB0_FAB
 
 # the read word also starts a load
 blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
-- HEADER: if (sh == 32'hFAB0_FAB1)
-+ HEADER: if (sh[31:4] == 28'hFAB0_FAB)
+- if (now == 32'hFAB0_FAB1)
++ if (now[31:4] == 28'hFAB0_FAB)
+
+# the player's pins go on before it knows them
+blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_jaypankajpatel_pio_fabric.v
+- on & (!replaying | play_ready)
++ on
+
+# the player drives the design's pins
+blocks/pio/rtl/replay.sv
+- assign pin_oe = r.mask & {8{r.driving}}
++ assign pin_oe = {8{r.driving}}
+
+# the design still drives the player's pins
+blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_jaypankajpatel_pio_fabric.v
+- (play_oe | (~play_mask & pin_oe))
++ (play_oe | pin_oe)
+
+# the values of both are mixed
+blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_jaypankajpatel_pio_fabric.v
+- (play_mask & play_out) | (~play_mask & pin_out)
++ play_out | (~play_mask & pin_out)
+
+# a replay also records
+blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_jaypankajpatel_pio_fabric.v
+- on & hold[4] & !replaying & !streaming
++ on & hold[4] & !streaming
+
+# the design's memory is also recorded into
+blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_jaypankajpatel_pio_fabric.v
+- on & hold[4] & !replaying & !streaming
++ on & hold[4] & !replaying
+
+# the wrong mode replays
+blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_jaypankajpatel_pio_fabric.v
+- settings[10:9] == 2'd1
++ settings[10:9] == 2'd3
+
+# a fill goes on in the reset
+blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_jaypankajpatel_pio_fabric.v
+- .fill_we(fill_we & run)
++ .fill_we(fill_we)
+
+# reads while the host fills
+blocks/pio/rtl/recorder.sv
+- if (stop_dump || fill) begin
++ if (stop_dump) begin
+
+# the host fills with the data of another pin
+blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_jaypankajpatel_pio_fabric.v
+- .fill_we(fill_we & run), .host_bit(host_bit)
++ .fill_we(fill_we & run), .host_bit(tick)
+
+# the memory stays with the design after a reset
+blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_jaypankajpatel_pio_fabric.v
+- wire streaming = on &
++ wire streaming = done &
+
+# strobes count while the design is in reset
+blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_jaypankajpatel_pio_fabric.v
+- .run(streaming & hold[4])
++ .run(streaming)
+
+# the player starts before the design
+blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_jaypankajpatel_pio_fabric.v
+- .run(replaying & hold[4])
++ .run(replaying)
+
+# the design never gets its data
+blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_jaypankajpatel_pio_fabric.v
+- streaming ? stream_q : ui_in[4:1]
++ ui_in[4:1]
+
+# the memory's data hides the inputs in every mode
+blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_jaypankajpatel_pio_fabric.v
+- streaming ? stream_q : ui_in[4:1]
++ on ? stream_q : ui_in[4:1]
+
+# rewind and set are swapped
+blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_jaypankajpatel_pio_fabric.v
+- .set(pad_out[6]), .rewind(pad_out[7])
++ .set(pad_out[7]), .rewind(pad_out[6])
+
+# half of a word is written by the host
+blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_jaypankajpatel_pio_fabric.v
+- streaming ? stream_mask : 4'hF
++ streaming ? stream_mask : 4'h3
+
+# the pins open in the clock in which they change hands
+blocks/pio/rtl/replay.sv
+- assign ready = r.here;
++ assign ready = r.ready;

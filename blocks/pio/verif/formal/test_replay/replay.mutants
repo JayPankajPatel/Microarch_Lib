@@ -1,0 +1,114 @@
+# an entry comes a clock late
+blocks/pio/rtl/replay.sv
+- age >= mem_rdata[15:8]
++ age > mem_rdata[15:8]
+
+# the time is not counted from the entry before
+blocks/pio/rtl/pin_watch.sv
+- rin.age = {7'd0, restart};
++ rin.age = 8'd0;
+
+# long times: every step is a clock too long
+blocks/pio/rtl/pin_watch.sv
+- step[i] = r.age[7:4] > 4'(i + 1);
++ step[i] = r.age[7:4] > 4'(i);
+
+# the time runs before the trigger
+blocks/pio/rtl/replay.sv
+- assign count = going;
++ assign count = enable;
+
+# word 255 is played
+blocks/pio/rtl/replay.sv
+- mem_rdata[7:0] == HEADER ? LAST : mem_rdata[7:0];
++ mem_rdata[7:0];
+
+# stops one entry early
+blocks/pio/rtl/replay.sv
+- rin.over = final_one && !loop;
++ rin.over = r.index + 8'd1 == r.last && !loop;
+
+# goes on after the last entry
+blocks/pio/rtl/replay.sv
+- rin.over = final_one && !loop;
++ rin.over = 1'b0;
+
+# stops although it should loop
+blocks/pio/rtl/replay.sv
+- rin.over = final_one && !loop;
++ rin.over = final_one;
+
+# a second round starts at entry 1
+blocks/pio/rtl/replay.sv
+- final_one ? 8'd0
++ final_one ? 8'd1
+
+# reads the entry that has just played
+blocks/pio/rtl/replay.sv
+- r.asked ? rin.index : HEADER
++ r.asked ? r.index : HEADER
+
+# the header is read again and again
+blocks/pio/rtl/replay.sv
+- r.asked ? rin.index : HEADER
++ r.ready ? rin.index : HEADER
+
+# plays before entry 0 is there
+blocks/pio/rtl/replay.sv
+- rin.here = r.ready;
++ rin.here = r.asked;
+
+# all pins are driven
+blocks/pio/rtl/replay.sv
+- assign pin_oe = r.mask & {8{r.driving}}
++ assign pin_oe = {8{r.driving}}
+
+# the mask is the wrong half of the header
+blocks/pio/rtl/replay.sv
+- rin.mask = mem_rdata[15:8];
++ rin.mask = mem_rdata[7:0];
+
+# open drain: a high level still drives
+blocks/pio/rtl/replay.sv
+- & ~(r.levels & {8{open_drain}})
++ & ~(r.levels & 8'h00)
+
+# open drain: the value follows the levels
+blocks/pio/rtl/replay.sv
+- r.levels & {8{!open_drain}}
++ r.levels
+
+# push-pull: only low levels drive
+blocks/pio/rtl/replay.sv
+- & ~(r.levels & {8{open_drain}})
++ & ~r.levels
+
+# the values go to 0 with the enables
+blocks/pio/rtl/replay.sv
+- if (!enable) rin.driving = 1'b0;
++ if (!enable) {rin.driving, rin.levels} = '0;
+
+# the enables stay on
+blocks/pio/rtl/replay.sv
+- if (!enable) rin.driving = 1'b0;
++ ;
+
+# starts without waiting for the trigger
+blocks/pio/rtl/replay.sv
+- (!wait_trigger || fires)
++ 1'b1
+
+# never starts with a trigger
+blocks/pio/rtl/replay.sv
+- (!wait_trigger || fires)
++ !wait_trigger
+
+# the wrong edge
+blocks/pio/rtl/pin_watch.sv
+- = trig[0] ? r.pins & ~r.prior
++ = !trig[0] ? r.pins & ~r.prior
+
+# the pin is used after one flip-flop
+blocks/pio/rtl/pin_watch.sv
+- rin.pins = r.pins_meta;
++ rin.pins = pins;

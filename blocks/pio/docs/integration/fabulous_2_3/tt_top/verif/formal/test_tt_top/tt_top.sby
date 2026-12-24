@@ -2,6 +2,7 @@
 prove
 reload
 read
+modes
 
 [options]
 prove: mode prove
@@ -10,27 +11,34 @@ reload: mode cover
 reload: depth 335
 read: mode cover
 read: depth 260
+modes: mode cover
+modes: depth 310
 
 [engines]
 prove: smtbmc z3
 reload: smtbmc z3
 read: smtbmc --unroll z3
+modes: smtbmc --unroll --stbv z3
 
 [script]
-prove: read_slang -D FORMAL -Icommon/rtl ConfigFSM.v Frame_Select.v Frame_Data_Reg.v spi_cfg.sv efpga_free.v recorder_ram_free.v recorder.sv tt_um_jaypankajpatel_pio_fabric.v spi_cfg_bind.sv tt_top_bind.sv --top tt_um_jaypankajpatel_pio_fabric
-reload: read_slang -D FORMAL -D COVER_RELOAD -Icommon/rtl ConfigFSM.v Frame_Select.v Frame_Data_Reg.v spi_cfg.sv efpga_free.v recorder_ram_free.v recorder.sv tt_um_jaypankajpatel_pio_fabric.v spi_cfg_bind.sv tt_top_bind.sv --top tt_um_jaypankajpatel_pio_fabric
-read: read_slang -D FORMAL -D COVER_READ -Icommon/rtl ConfigFSM.v Frame_Select.v Frame_Data_Reg.v spi_cfg.sv efpga_free.v recorder_ram_free.v recorder.sv tt_um_jaypankajpatel_pio_fabric.v spi_cfg_bind.sv tt_top_bind.sv --top tt_um_jaypankajpatel_pio_fabric
+prove: read_slang -D FORMAL -Icommon/rtl ConfigFSM.v Frame_Select.v Frame_Data_Reg.v spi_cfg.sv efpga_free.v recorder_ram_free.v pin_watch.sv recorder.sv replay.sv mem_stream.sv tt_um_jaypankajpatel_pio_fabric.v spi_cfg_bind.sv tt_top_bind.sv --top tt_um_jaypankajpatel_pio_fabric
+reload: read_slang -D FORMAL -D COVER_RELOAD -Icommon/rtl ConfigFSM.v Frame_Select.v Frame_Data_Reg.v spi_cfg.sv efpga_free.v recorder_ram_free.v pin_watch.sv recorder.sv replay.sv mem_stream.sv tt_um_jaypankajpatel_pio_fabric.v spi_cfg_bind.sv tt_top_bind.sv --top tt_um_jaypankajpatel_pio_fabric
+read: read_slang -D FORMAL -D COVER_READ -Icommon/rtl ConfigFSM.v Frame_Select.v Frame_Data_Reg.v spi_cfg.sv efpga_free.v recorder_ram_free.v pin_watch.sv recorder.sv replay.sv mem_stream.sv tt_um_jaypankajpatel_pio_fabric.v spi_cfg_bind.sv tt_top_bind.sv --top tt_um_jaypankajpatel_pio_fabric
+modes: read_slang -D FORMAL -D COVER_MODES -Icommon/rtl ConfigFSM.v Frame_Select.v Frame_Data_Reg.v spi_cfg.sv efpga_free.v recorder_ram_free.v pin_watch.sv recorder.sv replay.sv mem_stream.sv tt_um_jaypankajpatel_pio_fabric.v spi_cfg_bind.sv tt_top_bind.sv --top tt_um_jaypankajpatel_pio_fabric
 prep -top tt_um_jaypankajpatel_pio_fabric
 select -assert-min 1 t:$check
 # A missing bind file is silent; this turns it into an ERROR (ADR 0025). The loader's rules
 # (test_spi_cfg) are proven again here, as lemmas.
-# 25 asserts. The tool drops those that are true by wiring alone (OtherPadsPassThrough,
-# PinValuesAreTheDesigns);
-# they are back as soon as the wiring is wrong (tt_top.mutants).
-prove: select -assert-min 20 t:$check */u_chip_chk.* %i
-reload: select -assert-min 24 t:$check */u_chip_chk.* %i
-read: select -assert-min 24 t:$check */u_chip_chk.* %i
+# 46 asserts. The tool drops the 4 that are true by wiring alone (RecorderWired, PinValuesAreTheirOwners,
+# MemoryWired, LoaderPinsWired), so 42 are left, plus the covers. They are back as soon as the
+# wiring is wrong (tt_top.mutants), hence a minimum and not a count.
+prove: select -assert-min 42 t:$check */u_chip_chk.* %i
+reload: select -assert-min 46 t:$check */u_chip_chk.* %i
+read: select -assert-min 46 t:$check */u_chip_chk.* %i
+modes: select -assert-min 47 t:$check */u_chip_chk.* %i
 select -assert-min 24 t:$check */loader.u_chk.* %i
+# Far away: only the way there counts, the rules are proven by the first task.
+modes: chformal -assert -remove
 # FABulous's logic resets asynchronously. After the counts: this replaces the $check cells.
 async2sync
 # The fabric's undriven outputs become free inputs.
@@ -45,7 +53,10 @@ blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
 blocks/pio/docs/integration/fabulous_2_3/tt_top/tt_um_jaypankajpatel_pio_fabric.v
 blocks/pio/docs/integration/fabulous_2_3/tt_top/verif/formal/test_tt_top/efpga_free.v
 blocks/pio/docs/integration/fabulous_2_3/tt_top/verif/formal/test_tt_top/recorder_ram_free.v
+blocks/pio/rtl/pin_watch.sv
 blocks/pio/rtl/recorder.sv
+blocks/pio/rtl/replay.sv
+blocks/pio/rtl/mem_stream.sv
 blocks/pio/docs/integration/fabulous_2_3/tt_top/verif/formal/test_spi_cfg/spi_cfg_bind.sv
 blocks/pio/docs/integration/fabulous_2_3/tt_top/verif/formal/test_tt_top/tt_top_bind.sv
 common/rtl common/rtl
