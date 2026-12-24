@@ -21,9 +21,13 @@ module spi_to_uart (
     wire cmd = (step == 2'd0);
     wire s_ready = !s_last || cmd || u_ready;
     always @(posedge clk) begin
-        if (s_valid && !s_last) low <= s_data;
-        if (!rst_n) step <= 2'd0;
-        else if (s_valid && s_last && s_ready) step <= step + 2'd1;
+        if (!rst_n) begin
+            low <= 4'd0;
+            step <= 2'd0;
+        end else begin
+            if (s_valid && !s_last) low <= s_data;
+            if (s_valid && s_last && s_ready) step <= step + 2'd1;
+        end
     end
 
     pio_unit #(.LOC("X2Y2.A"), .PROG(`SPI_MODE0_PROG), .MAP(`SPI_MODE0_MAP)) u_spi (

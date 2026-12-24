@@ -30,10 +30,15 @@ module i2c_to_uart (
     wire done;
     (* keep *) LUT3 #(.INIT(8'h80)) u_done (.I0(i_valid), .I1(i_last), .I2(u_ready), .O(done));
     always @(posedge clk) begin
-        if (take) {hi, lo} <= {i_data, hi};
-        if (!rst_n) step <= 2'd0;
-        else if (done) step <= step + 2'd1;
-        if (done && !step[1]) nack <= lo[0];
+        if (!rst_n) begin
+            {hi, lo} <= 8'd0;
+            step <= 2'd0;
+            nack <= 1'b0;
+        end else begin
+            if (take) {hi, lo} <= {i_data, hi};
+            if (done) step <= step + 2'd1;
+            if (done && !step[1]) nack <= lo[0];
+        end
     end
 
     wire [7:0] b = {1'b1, step[0], 1'b1, {4{step[0]}}, step[1]};

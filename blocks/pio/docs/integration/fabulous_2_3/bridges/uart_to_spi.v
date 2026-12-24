@@ -16,7 +16,9 @@ module uart_to_spi (
     // Low nibble first; the last beat (high nibble) stays in the UART engine
     // until the SPI engine takes the whole byte.
     reg [3:0] low;
-    always @(posedge clk) if (u_valid && !u_last) low <= u_data;
+    always @(posedge clk)
+        if (!rst_n) low <= 4'd0;
+        else if (u_valid && !u_last) low <= u_data;
 
     pio_unit #(.LOC("X2Y1.A"), .PROG(`UART_RX_PROG), .MAP(`UART_RX_MAP)) u_uart (
         .clk(clk), .rst_n(rst_n), .en(en), .tx_tdata(11'd0), .tx_tvalid(1'b0), .tx_tready(),

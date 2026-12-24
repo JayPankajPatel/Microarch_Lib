@@ -30,15 +30,19 @@ module i2c_to_spi (
     wire i_ready = !full;
     wire beat = i_valid && i_ready;
     always @(posedge clk) begin
-        if (beat && !i_last) {hi, lo} <= {i_data, hi};
-        if (beat) msb <= i_data[0];
         if (!rst_n) begin
+            {hi, lo} <= 8'd0;
+            msb <= 1'b0;
+            lsb <= 1'b0;
             step <= 2'd0;
             full <= 1'b0;
             bad <= 1'b0;
             nack <= 1'b0;
             count <= 1'b0;
         end else begin
+            if (beat && !i_last) {hi, lo} <= {i_data, hi};
+            if (beat) msb <= i_data[0];
+            if (full) lsb <= lo[1];
             if (beat && i_last) begin
                 step <= step + 2'd1;
                 bad <= !rd && (bad || lo[0]);
@@ -50,7 +54,6 @@ module i2c_to_spi (
                 count <= !count;
             end
         end
-        if (full) lsb <= lo[1];
     end
 
     reg [7:0] b;

@@ -16,9 +16,13 @@ module uart_to_i2c (
     reg data_step;  // 0: address word, 1: data word
     reg [3:0] low;
     always @(posedge clk) begin
-        if (u_valid && !u_last) low <= u_data;
-        if (!rst_n) data_step <= 1'b0;
-        else if (i_rx_valid && i_rx_last) data_step <= !data_step;
+        if (!rst_n) begin
+            low <= 4'd0;
+            data_step <= 1'b0;
+        end else begin
+            if (u_valid && !u_last) low <= u_data;
+            if (i_rx_valid && i_rx_last) data_step <= !data_step;
+        end
     end
     // Word: byte, ack slot (1 = release), end flag, 0 = STOP.
     wire [7:0] b = data_step ? {u_data, low} : 8'hA0;
