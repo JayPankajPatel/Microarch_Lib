@@ -91,6 +91,23 @@ The memory, `RM_IHPSG13_1P_256x8_c3_bm_bist`, from its datasheet (`doc/*.txt` in
 - Power per clock with a write: 16.0 (fast), 13.5 (typical), 10.6 uW/MHz (slow), a read 12.0, 10.2, 8.3; leakage
   59, 25, 163 nW. At 50 MHz that is 0.80 mW at most, 0.83 mW with every address and data bit toggling.
 
+### Update, 2026-12-24: sign-off of the layout with the memory's three uses
+
+Layout of commit `6825cab` (ADR 0043), same tools and loads as on 2026-12-23. PDK `e73adb4`. `eFPGA.gds` is unchanged (SHA-256 in ADR 0043).
+
+| Check | Result |
+|---|---|
+| Routing | 0 errors; global routing 1 over capacity, none after detailed routing. Metal3 28% used on average, but nearly full in the gap below the left memory (ADR 0043) |
+| DRC, LVS, antenna, slew, capacitance, fanout | 0 violations |
+| Tiny Tapeout's precheck | 10 of 10 |
+| Power traced through the merged GDS | all 252 fabric and 112 memory power pins and 37,712 cell rails on their net; no short |
+| Supply drop up to the macros' pins | 10.7 mV on `VGND`, 10.5 mV on `VPWR`, 0.9% of 1.2 V |
+| Highest DC current, of IHP's limit | Metal1 27%, Metal3 49%, Metal4 87% |
+| Setup at 50 MHz, slow corner | 5.77 ns to spare |
+| Hold, fast corner | 0.10 ns to spare |
+| Configuration data at the last latch, slow corner | 9.0 ns after the write; the latches close after 60 ns |
+| Chip tests on the netlist after layout, zero delay | 33 tests, each alone, 3 seeds: 99 of 99 |
+
 ## Affected Files
 
 - `blocks/pio/docs/integration/fabulous_2_3/tt_top/`: `spi_cfg.sv`, `gen_top.py` and the top it writes,

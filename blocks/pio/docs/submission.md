@@ -92,8 +92,8 @@ All I/O is 3.3 V on the demo board. Until a bitstream is complete, only the load
 | Whole chip, RTL | bitstreams loaded through the pins; UART, SPI, I2C and CAN partners from published packages | 22 of 22 |
 | Whole chip, after layout | the same for CAN, three protocols, recorder (also fed by a design) and pins, zero delay, unknown start values | 15 of 15 |
 | Pads | the same on RTL with 10 ns from output to input | 22 of 22 |
-| Swapping designs | all 64 pairs of our eight designs, with the safe order; and a proof that the fabric cannot invert a signal while its tables are off | 64 of 64, proven |
-| Layout | Tiny Tapeout's build and precheck, run locally; power traced in the GDS, supply drop, current density | clean, 10 of 10, 10 mV, at most 84% of the limit |
+| Swapping designs | all 100 pairs of our ten designs, with the safe order; and a proof that the fabric cannot invert a signal while its tables are off | 100 of 100, proven |
+| Layout | Tiny Tapeout's build and precheck, run locally; power traced in the GDS, supply drop, current density | clean, 10 of 10, 10.7 mV, at most 87% of the limit |
 
 **Not verified:** silicon, a real board or bus, simulation with real gate delays, and the build on GitHub (to be run before submission). An emulation of the fabric on a Kintex UltraScale+ card is built and meets timing, but has not been run on the card. No video exists yet.
 

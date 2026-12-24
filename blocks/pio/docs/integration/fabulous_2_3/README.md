@@ -183,9 +183,9 @@ If another device may drive a PIO pin too (wrong bitstream, wrong wiring), put a
 
 #### Swapping designs
 
-A reset keeps the old configuration in the fabric's latches, so a second design is written over the first. A plain load can then close a combinational loop that oscillates until the load is complete (19 of the 64 swaps between our designs). Do this instead (ADR 0041):
+A reset keeps the old configuration in the fabric's latches, so a second design is written over the first. A plain load can then close a combinational loop that oscillates until the load is complete (30 of the 100 swaps between our designs). Do this instead (ADR 0041):
 
-1. On the host: `safe_reload.py <project>/.FABulous/bitStreamSpec.bin old.hex new.hex swap.hex`. It orders the writes so that no loop can oscillate (64 of 64 swaps pass).
+1. On the host: `safe_reload.py <project>/.FABulous/bitStreamSpec.bin old.hex new.hex swap.hex`. It orders the writes so that no loop can oscillate (100 of 100 swaps pass).
 2. Keep the clock running and pull `rst_n` low for at least one clock edge: all pins turn off.
 3. Release `rst_n` and send `swap.hex` like any bitstream: 1,014 words, 2.6 ms at 50 MHz.
 

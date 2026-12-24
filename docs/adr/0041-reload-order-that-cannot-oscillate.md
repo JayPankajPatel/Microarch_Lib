@@ -54,6 +54,9 @@ number of inversions. Three planted inversions were noticed. The only inverter i
 pad cell's `T_top = ~T`, which has no load on this chip. A loop without inversions can still hold
 an old value until step 7; it does not oscillate.
 
+2026-12-24, RTL of the chip with ADR 0043, ten designs (five with new bitstreams, `spi_fault` and
+`uart_memo` added): 100 of 100 swaps complete with the safe order, 70 with a plain load, 80 with zeros first.
+
 ## Affected Files
 
 - `blocks/pio/docs/integration/fabulous_2_3/tt_top/safe_reload.py`, `signoff/no_inversion.py`
