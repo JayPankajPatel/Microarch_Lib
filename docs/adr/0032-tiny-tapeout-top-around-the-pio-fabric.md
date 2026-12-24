@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted, superseded in part by 0035 (resets), 0039 (recorder and `uo_out[1]`) and 0040 (pin values)
 date: 2026-12-22
 ---
 
@@ -31,8 +31,9 @@ Power:
   pins could be taken as configuration, and it brings two ports that have no pins here.
   The word format is unchanged, so `bit_gen` output loads as is. The end word (bit 20)
   releases the pins; `rst_n` starts over.
-- **All outputs are off until the end word**, so a random or half-loaded configuration
-  cannot drive a bidirectional pin against its partner.
+- **No PIO pin is driven until the end word**, so a random or half-loaded configuration
+  cannot drive a bidirectional pin against its partner. The other outputs are low, except
+  `uo_out[0]` (header seen) and, since ADR 0039, `uo_out[1]` while the recorder is read.
 - **Power: option 2.** The tiles are 88 to 95% full and would all have to route again
   with wider straps. The cost is that the fabric's supply current crosses the bars.
 - **The fabric is mirrored top to bottom**, so its 120 frame strobes and its clock face
@@ -63,7 +64,7 @@ Files and commands: `blocks/pio/docs/integration/fabulous_2_3/tt_top/`. Run 2026
 
 Replaces the hand estimate and "not checked" above. Layout of `feature/pio-recorder` (ADR 0039),
 LibreLane 3.1.0, Tiny Tapeout tools `18d8371`. Load: fabric 14.5 mW (fast corner, a fifth of all
-signals toggling per clock at 50 MHz), 1 mW per memory. Scripts in `tt_top/signoff/`.
+signals toggling per clock at 50 MHz), 1 mW per memory (its Liberty files give at most 0.83 mW at 50 MHz, below). Scripts in `tt_top/signoff/`.
 
 | Check | Result |
 |---|---|
@@ -72,10 +73,25 @@ signals toggling per clock at 50 MHz), 1 mW per memory. Scripts in `tt_top/signo
 | OpenROAD `analyze_power_grid`, connectivity | all shapes connected on `VPWR` and `VGND` |
 | Supply drop up to the macros' pins | 10.0 mV on one net, 9.7 mV on the other, 0.8% of 1.2 V each |
 | Inside the fabric (1 um straps, 549 um long) | about 3 to 5 mV more, calculated, not simulated |
-| Highest DC current density, of the limit in the PDK's tech LEF | Metal1 24%, Metal3 47%, Metal4 84%, Via3 about 12% per cut |
+| Highest DC current, of IHP's limit (SG13CMOS5L Process Specification Rev. 0.2, section 3.5: 11 years at 105 °C) | Metal1 20%, Metal3 47%, Metal4 84%, Via3 at most 18% per cut (24 cuts per strap) |
 | KLayout DRC on the merged GDS, LVS | clean |
 
 - LibreLane's own report gives 0.7 mV, because the fabric has no power model there.
 - The first layout failed the current check: cell rows above the fabric ran beside the bars, and
   their Metal1 rails carried up to 119% of the limit. `pdn_cfg.tcl` now cuts those rows.
 - Not checked: AC and peak current, dynamic (transient) drop, current inside the tiles.
+
+The memory, `RM_IHPSG13_1P_256x8_c3_bm_bist`, from its datasheet (`doc/*.txt` in the PDK) and Liberty files:
+
+- `A_MEN` = 1 without `A_WEN` or `A_REN` is "No Operation" (operation table), and the clock then costs
+  no internal power in any corner. So `A_MEN` is tied high: `we | re` had the worst slew violation of the layout.
+- `A_DLY`: "MANDATORY setting: Tie to 1". The files name no clock frequency for it and have no arc on it.
+- `A_BIST_EN` = 0 selects the normal port. Its only sequencing rule is for changing `A_BIST_EN`; it never does.
+- Reading and writing at once is allowed ("Write-Through"); the recorder never does (`ReadOrWrite`).
+- Power per clock with a write: 16.0 (fast), 13.5 (typical), 10.6 uW/MHz (slow), a read 12.0, 10.2, 8.3; leakage
+  59, 25, 163 nW. At 50 MHz that is 0.80 mW at most, 0.83 mW with every address and data bit toggling.
+
+## Affected Files
+
+- `blocks/pio/docs/integration/fabulous_2_3/tt_top/`: `spi_cfg.sv`, `gen_top.py` and the top it writes,
+  `pdn_cfg.tcl`, `prepare_macros.py`, `harden.sh`, `chip_sta.tcl`, `signoff/`

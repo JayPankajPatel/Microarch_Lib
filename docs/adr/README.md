@@ -37,14 +37,14 @@ To add a new one: copy `template.md` (base format is [MADR](https://adr.github.i
 | [0026](0026-python-precommit-hooks-ruff-ty.md) | Python-only pre-commit hooks (ruff check/format, ty) run from the pixi lockfile; RTL lint stays out of the hook | Accepted |
 | [0030](0030-pio-custom-compact-isa.md) | PIO primitive uses a custom 12-bit ISA (8 ops, side-set/delay, open-drain map bit with hardware clock stretching) grown from `pio_seq_prim`, not RP2040 encoding or a full clone -- sized to ~232 BEL config bits | Accepted |
 | [0031](0031-pio-core-contract-and-frontend-subset.md) | `pio_core` contract: one SM, program/div/map as config ports sliced from `ConfigBits`, EXTERNAL pad pins, nibble-beat RX; RTL restricted to a subset Verilator, native Yosys, slang and Icarus all accept | Accepted |
-| [0032](0032-tiny-tapeout-top-around-the-pio-fabric.md) | Tiny Tapeout top: SPI loader on three borrowed inputs, outputs off until the bitstream is complete, fabric powered from wide straps beside it through Metal3 bars | Accepted |
+| [0032](0032-tiny-tapeout-top-around-the-pio-fabric.md) | Tiny Tapeout top: SPI loader on three borrowed inputs, outputs off until the bitstream is complete, fabric powered from wide straps beside it through Metal3 bars | Accepted; superseded in part by 0035, 0039, 0040 |
 | [0033](0033-chip-resets-the-design-after-loading.md) | The chip holds pad 0 low until 16 clocks after the bitstream is loaded, because the fabric's flip-flops have no start value | Accepted |
 | [0034](0034-chip-tests-in-cocotb-on-icarus.md) | Chip-level tests run in cocotb on Icarus (keeps X values) with reusable bench parts and the published cocotbext UART/SPI/I2C packages, from a separate pixi environment `chip` | Accepted |
-| [0035](0035-all-chip-resets-synchronous.md) | Everything on the chip resets on the clock, the output pins included (replaces the asynchronous assert of 0032) | Proposed |
-| [0036](0036-prove-the-loader-against-fabulous.md) | The bitstream loader is proven against FABulous's own configuration logic, and the chip with a fabric that may output anything | Proposed |
-| [0037](0037-can-transmitter-from-pios-and-logic-cells.md) | The demo the PIO cannot do alone is a CAN transmitter: PIOs do bit timing and memory reads, logic cells do CRC, stuffing and arbitration | Proposed |
-| [0038](0038-third-protocol-from-logic-cells.md) | UART, SPI and I2C at once: the UART is built from logic cells, because more PIOs would cost the cells CAN needs | Proposed |
-| [0039](0039-traffic-recorder-in-the-empty-strip.md) | A traffic recorder with 512 bytes of memory fills the strip above the fabric, instead of a processor or analog parts | Proposed |
-| [0040](0040-enable-alone-turns-a-pin-off.md) | Reset turns a PIO pin off by its enable alone; gating the value too let a high pin pulse low | Proposed |
-| [0041](0041-reload-order-that-cannot-oscillate.md) | Designs are swapped in an order in which no half-loaded table is visible and nothing inverts while the routing is mixed, so no loop can oscillate | Proposed |
+| [0035](0035-all-chip-resets-synchronous.md) | Everything on the chip resets on the clock, the output pins included (replaces the asynchronous assert of 0032) | Accepted |
+| [0036](0036-prove-the-loader-against-fabulous.md) | The bitstream loader is proven against FABulous's own configuration logic, and the chip with a fabric that may output anything | Accepted |
+| [0037](0037-can-transmitter-from-pios-and-logic-cells.md) | The demo the PIO cannot do alone is a CAN transmitter: PIOs do bit timing and memory reads, logic cells do CRC, stuffing and arbitration | Accepted |
+| [0038](0038-third-protocol-from-logic-cells.md) | UART, SPI and I2C at once: the UART is built from logic cells, because more PIOs would cost the cells CAN needs | Accepted |
+| [0039](0039-traffic-recorder-in-the-empty-strip.md) | A traffic recorder with 512 bytes of memory fills the strip above the fabric, instead of a processor or analog parts | Accepted |
+| [0040](0040-enable-alone-turns-a-pin-off.md) | Reset turns a PIO pin off by its enable alone; gating the value too let a high pin pulse low | Accepted |
+| [0041](0041-reload-order-that-cannot-oscillate.md) | Designs are swapped in an order in which no half-loaded table is visible and nothing inverts while the routing is mixed, so no loop can oscillate | Accepted |
 | [0042](0042-demo-board-clock-50-mhz.md) | The demo board clocks the chip at 50 MHz, exactly half of a 100 MHz system clock | Accepted |

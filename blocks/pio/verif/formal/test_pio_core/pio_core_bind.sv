@@ -109,7 +109,7 @@ module pio_core_checker #(
   `MA_COVER_SVA(PushReachable, !$past(rx_tvalid) && rx_tvalid, clk, !rst_n)
   `MA_COVER_SVA(IrqReachable, irq, clk, !rst_n)
   `MA_COVER_SVA(StretchStallReachable, issuing && stretch_stall, clk, !rst_n)
-  `MA_COVER_SVA(OpenDrainPinReleased, open_drain && pin_oe != '0 && $past(rst_n && pin_oe == '0),
+  `MA_COVER_SVA(OpenDrainPinDrivenLow, open_drain && pin_oe != '0 && $past(rst_n && pin_oe == '0),
                 clk, !rst_n)
 endmodule : pio_core_checker
 

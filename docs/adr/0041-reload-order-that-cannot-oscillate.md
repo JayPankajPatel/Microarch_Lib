@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-23
 ---
 
@@ -9,8 +9,8 @@ date: 2026-12-23
 
 A reset does not clear the fabric's configuration latches, so a second design is written over the
 first. Halfway, old and new can join into a combinational loop that oscillates. It draws
-current, and it hangs a simulation. Of the 49 ways to go from one of our seven designs to
-another, 18 hang with a plain load. Writing zeros first still hangs on every load of `three_protocols`.
+current, and it hangs a simulation. Of the 64 ways to go from one of our eight designs to
+another or to itself, 19 hang with a plain load. Writing zeros first still hangs on every load of `three_protocols`.
 
 ## Considered Options
 
@@ -42,11 +42,19 @@ Chosen: option 3, `tt_top/safe_reload.py`. It needs no change to the chip.
 
 ### Confirmation
 
-2026-12-23, RTL of the chip, loaded through its pins: 49 of 49 swaps complete with the safe order,
-31 with a plain load, 42 with zeros first. `test_safe_reload.py` checks after every frame that no
+2026-12-23, RTL of the chip, loaded through its pins: 64 of 64 swaps complete with the safe order,
+45 with a plain load, 56 with zeros first. `test_safe_reload.py` checks after every frame that no
 half-loaded table is visible. The current that such a loop draws was not measured.
+
+That nothing inverts in step 4 is proven, not only read off (`signoff/no_inversion.py`, Yosys SAT, on
+the fabric's Verilog). For all ten kinds of block (seven switch matrices, logic cell, wide
+multiplexer, PIO), and for every configuration and register content, raising inputs never lowers an
+output while the tables and FF bits are 0. Such blocks can be joined in any way without an odd
+number of inversions. Three planted inversions were noticed. The only inverter in the fabric is the
+pad cell's `T_top = ~T`, which has no load on this chip. A loop without inversions can still hold
+an old value until step 7; it does not oscillate.
 
 ## Affected Files
 
-- `blocks/pio/docs/integration/fabulous_2_3/tt_top/safe_reload.py`
+- `blocks/pio/docs/integration/fabulous_2_3/tt_top/safe_reload.py`, `signoff/no_inversion.py`
 - `blocks/pio/verif/model/tests/test_safe_reload.py`

@@ -101,8 +101,7 @@ async def spi_among_other_traffic(dut):
     await source.wait()
     await tb.clocks(400)
     assert target.bursts == [[b] for b in data]
-    # On the netlist, reset can pulse CS_n low for an instant: a pin's value and its enable
-    # go off together, in no fixed order. The target would take that for a burst.
+    # Reset releases SCK and CS_n at once, SCK rising to its pull-up: no traffic to model.
     target._run_coroutine_obj.cancel()
     await tb.stop()
     got = decode(await tb.read())
@@ -112,6 +111,26 @@ async def spi_among_other_traffic(dut):
     assert len(out) >= 2, "no whole bursts in the snapshot"
     assert out == target.bursts[-len(out) :]
     assert back == [[b] for b in replies[len(data) - len(out) : len(data)]]
+
+
+@cocotb.test()
+async def uart_through_the_fabric(dut):
+    """Fabric mode with a real design: a listener on a UART line, more bytes than raw mode holds."""
+    tb = SnapshotTB(dut)
+    await tb.begin()
+    await tb.load("uart_listener", settings(fabric=True))
+    await tb.clocks(500)
+    source = UartSource(dut.ext4, baud=115_200)
+    data = random.randbytes(60)
+    await source.write(data)
+    await source.wait()
+    await tb.clocks(1000)
+    assert int(dut.uio_oe.value) == 0, "a listener must not drive"
+    await tb.stop()
+    got = decode(await tb.read())
+    assert got.fabric and not got.lost_nibbles
+    # The PIO hands over the low half of a byte first.
+    assert bytes((b & 15) << 4 | b >> 4 for b in got.data()) == data
 
 
 @cocotb.test()

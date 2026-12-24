@@ -1,7 +1,7 @@
 """Draw the fabric: (a) the chip to scale, (b) inside the tiles, (c) spi_to_can placed on it.
 
-Sizes are the hardened layout's (tt_top layout r7). The loader's outline is
-approximate. (c) shows the cells spi_to_can's bitstream configures (seed 13); a new placement
+Sizes are the hardened layout's (tt_top, ADR 0039). The outlines of the loader and of the
+recorder's logic are approximate: their cells are spread over the strip. (c) shows the cells spi_to_can's bitstream configures (seed 13); a new placement
 needs new CONSTANT and UNUSED sets.
 
 usage: pixi run python gen_fabric_figure.py <output directory>
@@ -20,6 +20,7 @@ from matplotlib.patches import (
 )
 
 LOGIC, IO, ORANGE, DARK, FREE = "#dcdbd5", "#9c9c96", "#f0703a", "#4a4a46", "#ffffff"
+GREEN = "#a9cf9a"
 plt.rcParams.update(
     {"font.family": "DejaVu Sans", "font.size": 7, "hatch.linewidth": 0.7}
 )
@@ -31,6 +32,8 @@ TILE_H = 245.28
 ROW_Y = {2: FY + FABRIC_H - 29.4 - TILE_H, 1: FY + FABRIC_H - 274.68 - TILE_H}
 COL_X = [FX + x for x in (1.44, 56.64, 347.04, 637.44, 927.84, 1218.24)]
 COL_W = [55.2, 290.4, 290.4, 290.4, 290.4, 320.16]
+
+RAM_X, RAM_Y, RAM_W, RAM_H = (1104.48, 1401.6), 623.7, 236.8, 74.1
 
 CONSTANT = {(1, 2, "H"), (3, 1, "G"), (3, 2, "E")}
 UNUSED = {(1, 2, c) for c in "ABDEG"} | {(3, 1, "B")}
@@ -95,7 +98,11 @@ def panel_chip(ax):
         text(ax, x + w / 2, y + 42, "2 pads", color="white", weight="bold")
     box(ax, 6, 300, 62, 385, "#8fb4dc", hatch="...", lw=0.8)
     text(ax, 37, 492, "bitstream loader", rotation=90, bg="#ffffff", fontsize=6.5)
-    text(ax, 950, 640, "mostly empty", color="#777777", style="italic")
+    box(ax, 640, 596, 440, 102, GREEN, hatch="...", lw=0.8)
+    text(ax, 860, 647, "recorder: watches the PIO pins", bg="#ffffff", fontsize=6.5)
+    for x in RAM_X:
+        box(ax, x, RAM_Y, RAM_W, RAM_H, GREEN)
+        text(ax, x + RAM_W / 2, RAM_Y + RAM_H / 2, "256 × 8 memory", fontsize=6.5)
     text(
         ax,
         FX + FABRIC_W / 2,

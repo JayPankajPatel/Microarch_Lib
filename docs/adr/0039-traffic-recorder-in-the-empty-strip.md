@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-23
 ---
 
@@ -35,7 +35,6 @@ has no analog pins. Recording needs the chip's own clock, so nothing outside can
   clock it writes its pointer and flags to word 255, instead of keeping registers without a reset.
 - **Two 256 x 8 memories.** The single 256 x 16 one is 119 um tall; above the power bars there is no
   room left to reach its pins.
-
 - **Memories at the right end, 34 um above the bars.** In the middle they cut off the columns'
   configuration wires (5,500 routing violations); against the top edge or centred also fails.
 
@@ -50,23 +49,25 @@ has no analog pins. Recording needs the chip's own clock, so nothing outside can
 
 2026-12-23, on RTL unless said otherwise:
 
-- 7 tests of the recorder against a reference in Python with random traffic; 5 through the chip's
+- 7 tests of the recorder against a reference in Python with random traffic; 6 through the chip's
   pins, one of them comparing decoded SPI bytes with what the bus partner saw while UART and I2C run too. The 15 older chip tests pass.
 - Proven: 17 asserts on the recorder; 25 on the chip, 24 on the loader. 10 + 4 new covers reached,
   all four freeze lengths and the wrap included. Assumed: reset at the first clock edge.
 - Injected bugs: 74 of 74 noticed by the three proofs.
 - The proofs found two faults the tests had missed: a read and a write in one clock, and a read
   that started although `CS_n` had just gone high.
-- Layout with Tiny Tapeout's own build (LibreLane 3.1.0rc1): no DRC, LVS, antenna, slew or
-  capacitance violations, 7 nets over the fanout guideline, precheck 10 of 10. 14 tests pass on
+- Layout with Tiny Tapeout's own build (LibreLane 3.1.0): no DRC, LVS, antenna, slew or
+  capacitance violations, 7 nets over the fanout guideline, precheck 10 of 10. 15 tests pass on
   its netlist (zero delay, IHP's unmodified cell models): CAN, three protocols,
   snapshots, pins in reset. Antenna repair needed more than the default 3 rounds.
 - The netlist showed a fault the RTL hid: `rst_n` was also used in the next-state logic, and three
   registers stayed unknown in reset. The reset is now kept out of that logic.
-- Not proven: the time in the entries (tests only). Not tested: fabric mode with a real design.
+- Fabric mode with a real design: `bridges/uart_listener.v` hands the PIO's received bytes to the
+  recorder and uses no logic cell. 60 bytes of UART come back unchanged, on RTL and on the netlist.
+- Not proven: the time in the entries (tests only).
 
 ## Affected Files
 
 - `blocks/pio/rtl/recorder.sv`, `blocks/pio/sw/snapshot.py`
-- `blocks/pio/verif/tb/test_recorder/`, `blocks/pio/verif/formal/test_recorder/`, `test_tt_top/`, `test_spi_cfg/`
-- `blocks/pio/docs/integration/fabulous_2_3/tt_top/`: `spi_cfg.sv`, `gen_top.py`, `recorder_ram.v`, `cocotb/test_snapshot.py`
+- `blocks/pio/verif/tb/test_recorder/`, `blocks/pio/verif/formal/test_recorder/`
+- `blocks/pio/docs/integration/fabulous_2_3/tt_top/`: `spi_cfg.sv`, `gen_top.py`, `recorder_ram.v`, `cocotb/test_snapshot.py`, `verif/formal/`; `bridges/uart_listener.v`

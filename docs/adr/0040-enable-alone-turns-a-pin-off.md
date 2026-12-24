@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-23
 ---
 
@@ -37,4 +37,4 @@ The new layout is clean and the test passes on its netlist, with the 13 others.
 ## Affected Files
 
 - `blocks/pio/docs/integration/fabulous_2_3/tt_top/gen_top.py`, `cocotb/test_pins.py`
-- `blocks/pio/verif/formal/test_tt_top/`
+- `blocks/pio/docs/integration/fabulous_2_3/tt_top/verif/formal/test_tt_top/`

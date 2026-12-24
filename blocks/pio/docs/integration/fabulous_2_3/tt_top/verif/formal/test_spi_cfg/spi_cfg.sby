@@ -36,5 +36,5 @@ blocks/pio/verif/formal/fabulous/ConfigFSM.v
 blocks/pio/verif/formal/fabulous/Frame_Select.v
 blocks/pio/verif/formal/fabulous/Frame_Data_Reg.v
 blocks/pio/docs/integration/fabulous_2_3/tt_top/spi_cfg.sv
-blocks/pio/verif/formal/test_spi_cfg/spi_cfg_bind.sv
+blocks/pio/docs/integration/fabulous_2_3/tt_top/verif/formal/test_spi_cfg/spi_cfg_bind.sv
 common/rtl common/rtl

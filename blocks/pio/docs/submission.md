@@ -11,7 +11,7 @@ An FPGA whose fabric has programmable I/O engines (PIOs) as hard blocks, next to
 - **64 logic cells:** a 4-input lookup table and a flip-flop each.
 - **2 PIOs:** each runs its own program of up to 16 instructions, held in the bitstream, on 4 pins.
 - **A bitstream loader** over SPI. All pins stay off until the bitstream is complete.
-- **A recorder** with 512 bytes of memory that watches the PIO pins and freezes around a trigger. (The figure predates it: it sits in the strip above the fabric.)
+- **A recorder** with 512 bytes of memory that watches the PIO pins and freezes around a trigger.
 
 **Why both.** A processor shares one instruction stream between all protocols. Lookup tables alone run in parallel, but there are only 64, and a complete CAN controller (OpenCores) needs about 2,500. A PIO does the timing, shifting and pin control of a serial protocol in one tile. The logic cells then do what a PIO cannot, such as CRC and arbitration. That is how a CAN transmitter fits in 58 cells.
 
@@ -24,6 +24,7 @@ An FPGA whose fabric has programmable I/O engines (PIOs) as hard blocks, next to
 | `uart_to_spi`, `spi_to_uart` | UART, SPI mode 0 | 6, 12 (+ 3 to 5) | 59, 57 MHz |
 | `uart_to_i2c`, `i2c_to_uart` | UART, I2C with clock stretching and repeated START | 15, 15 (+ 3 to 5) | 58, 58 MHz |
 | `i2c_to_spi` | I2C, SPI mode 0 | 28 (+ 3 to 5) | 55 MHz |
+| `uart_listener` | listens to a UART line and records up to 510 bytes of it | 0 | 109 MHz |
 
 SPI modes 1 to 3 have PIO programs too. They are tested on the PIO itself, not in a design on the fabric. The designs run at 50 MHz; CAN reaches 1 Mbit/s at 40 MHz with another bitstream. "+ 3 to 5" are cells that only supply constants.
 
@@ -49,8 +50,10 @@ All I/O is 3.3 V on the demo board. Until a bitstream is complete, only the load
 |---|---|---|---|---|
 | `spi_to_can` | SCK, MOSI, MISO, CS_n | `[4]` TXD, `[5]` RXD | in 1 `go`; out 2 `sent`, 3 busy | SPI memory; pull-up on MISO; CAN transceiver with 3.3 V logic; a second CAN node to acknowledge; 120 ohm at each end of the bus |
 | `three_protocols` | `[0]` SDA, `[1]` SCL | SCK, MOSI, MISO, CS_n | in 1 `en`, 2 UART in; out 2 no I2C answer, 3 UART out | I2C memory at address 0x50; pull-ups on SDA and SCL; SPI target; USB-UART adapter, 115,200 baud |
-| `uart_to_spi`, `spi_to_uart` | SCK, MOSI, MISO, CS_n | `[4]` UART | in 1 `en` | SPI target; pull-up on MISO |
-| `uart_to_i2c`, `i2c_to_uart` | `[0]` SDA, `[1]` SCL | `[4]` UART | in 1 `en` | I2C memory at address 0x50, pull-ups |
+| `uart_to_spi`, `spi_to_uart` | SCK, MOSI, MISO, CS_n | `[4]` UART, 6.25 Mbaud | in 1 `en` | SPI target; pull-up on MISO; a UART partner that fast |
+| `uart_to_i2c`, `i2c_to_uart` | `[0]` SDA, `[1]` SCL | `[4]` UART, 115,200 baud | in 1 `en` | I2C memory at address 0x50, pull-ups |
+| `i2c_to_spi` | `[0]` SDA, `[1]` SCL | SCK, MOSI, MISO, CS_n | in 1 `en`, 3 and 2 register 0x28 to 0x2B; out 4 the target did not answer, 6 last bit of the byte written, 7 toggles per byte | I2C device at address 0x50, pull-ups; SPI target |
+| `uart_listener` | | `[4]` the line, 115,200 baud, never driven | in 1 `en`; out 3 to 0 data and 4 strobe for the recorder | none |
 
 `uio[3:0]` lists pins 0, 1, 2, 3 in that order, `uio[7:4]` pins 4, 5, 6, 7. Put a resistor in series with a pin that another device might drive as well. No Pmod is required.
 
@@ -58,10 +61,11 @@ All I/O is 3.3 V on the demo board. Until a bitstream is complete, only the load
 
 1. Start the clock: 50 MHz, `tt.clock_project_PWM(50_000_000)` in Tiny Tapeout's MicroPython.
 2. Hold `rst_n` low for at least one clock edge, with `CS_n` high.
-3. Release `rst_n`, pull `CS_n` low.
+3. Release `rst_n`, wait at least 3 clocks (60 ns), then pull `CS_n` low. The reset passes two flip-flops, so the loader starts 2 clocks late. MicroPython is slow enough by itself.
 4. Send the `.hex` file's bytes in order: SPI mode 0, most significant bit first, at most 12.5 MHz. The first design takes 366 words, about 1 ms.
 5. `uo_out[0]` goes high after the header. After the last word the design starts: the chip holds its reset for 16 clocks, then `ui_in[0]` controls it. Keep that high.
-6. To change to another design, make a swap file first: `safe_reload.py` (ADR 0041). Then start again at step 2.
+6. To change to another design, make a swap file first: `safe_reload.py <spec> <old>.hex <new>.hex <swap>.hex` (ADR 0041). Then start again at step 2.
+7. Optional for the first load after power-up: a swap file with old = new. The fabric's latches start with unknown values, which can form an oscillating loop inside; this file ends that partway instead of at the last word. No pin is driven either way.
 
 ![Reset at power-up and while a design runs](waveforms/chip_reset.svg)
 ![The header and one frame](waveforms/chip_load.svg)
@@ -78,9 +82,10 @@ All I/O is 3.3 V on the demo board. Until a bitstream is complete, only the load
 | Chip | proven for every bitstream and design: pins off until loaded, reset, no write once loaded | proven, 31 of 31 |
 | Recorder | proven: order, freeze, one entry per change | proven, 19 of 19 |
 | PIO UART | proven against OpenTitan's receiver and transmitter, any data, any gap | proven, 20 of 20 |
-| Whole chip, RTL | bitstreams loaded through the pins; UART, SPI, I2C and CAN partners from published packages | 21 of 21 |
-| Whole chip, after layout | the same for CAN, three protocols, recorder and pins, zero delay, unknown start values | 14 of 14 |
-| Pads | the same on RTL with 10 ns from output to input | 20 of 20 |
+| Whole chip, RTL | bitstreams loaded through the pins; UART, SPI, I2C and CAN partners from published packages | 22 of 22 |
+| Whole chip, after layout | the same for CAN, three protocols, recorder (also fed by a design) and pins, zero delay, unknown start values | 15 of 15 |
+| Pads | the same on RTL with 10 ns from output to input | 22 of 22 |
+| Swapping designs | all 64 pairs of our eight designs, with the safe order; and a proof that the fabric cannot invert a signal while its tables are off | 64 of 64, proven |
 | Layout | Tiny Tapeout's build and precheck, run locally; power traced in the GDS, supply drop, current density | clean, 10 of 10, 10 mV, at most 84% of the limit |
 
 **Not verified:** silicon, a real board or bus, simulation with real gate delays, and the build on GitHub (to be run before submission). An emulation of the fabric on a Kintex UltraScale+ card is built and meets timing, but has not been run on the card. No video exists yet.

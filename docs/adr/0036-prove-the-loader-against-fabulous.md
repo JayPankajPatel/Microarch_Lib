@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-22
 ---
 
@@ -28,6 +28,9 @@ turning SPI pins into words, and staying locked after the end word.
 - The chip proof replaces the fabric with one whose outputs are free, so it covers every
   bitstream and design. It assumes only that `rst_n` is low at the first clock edge.
 - Its clock counts are those of the timing diagrams `blocks/pio/docs/waveforms/chip_*`.
+- Both proofs live beside the chip's files, in `tt_top/verif/formal/`, not in the block's
+  `verif/formal/`: they need modules that are not in `Bender.yml`, whose `formal` target takes
+  every bind file of a block by wildcard.
 - Covers show that what the rules talk about can happen. A whole load is over 300 clocks, too
   far for a free search, so for those the pins send one fixed short bitstream.
 - `scripts/check_mutants.py` puts bugs in the design one at a time; the proof must stop passing.
@@ -55,5 +58,6 @@ turning SPI pins into words, and staying locked after the end word.
 
 ## Affected Files
 
-- `blocks/pio/verif/formal/fabulous/`, `test_spi_cfg/`, `test_tt_top/`
+- `blocks/pio/verif/formal/fabulous/`
+- `blocks/pio/docs/integration/fabulous_2_3/tt_top/verif/formal/`: `test_spi_cfg/`, `test_tt_top/`
 - `scripts/check_mutants.py`

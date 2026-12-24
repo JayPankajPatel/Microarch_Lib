@@ -2,7 +2,7 @@
 # Lay out the chip with Tiny Tapeout's own build, in a project folder made from
 # ttihp-verilog-template (a git repository with a commit) with tt-support-tools in tt/.
 # info.yaml must list tt_um_jaypankajpatel_pio_fabric.v, spi_cfg.sv, recorder.sv, recorder_ram.v and 8x4 tiles.
-# Needs Docker, tt/requirements.txt and the LibreLane that tt-gds-action pins (3.1.0rc1).
+# Needs Docker, tt/requirements.txt and the LibreLane that tt-gds-action pins (3.1.0).
 # usage: harden.sh <FABulous project> <PDK libs.ref/sg13cmos5l_sram> <project folder>
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)

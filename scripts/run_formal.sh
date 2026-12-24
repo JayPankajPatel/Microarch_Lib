@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run every SymbiYosys proof in the repo (blocks/*/verif/formal/*/*.sby) via
+# Run every SymbiYosys proof in the repo (blocks/**/verif/formal/*/*.sby) via
 # the `pixi run formal` task, and report a pass/fail summary across all of them.
 #
 # Usage:
@@ -15,7 +15,7 @@ cd "$repo_root"
 mapfile -t sby_files < <(find blocks -path '*/verif/formal/*/*.sby' | sort)
 
 if [[ ${#sby_files[@]} -eq 0 ]]; then
-  echo "no proofs found under blocks/*/verif/formal/*/*.sby" >&2
+  echo "no proofs found under blocks/**/verif/formal/*/*.sby" >&2
   exit 1
 fi
 

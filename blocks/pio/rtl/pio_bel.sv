@@ -1,7 +1,7 @@
 `include "ma_assert.svh"
 // FABulous BEL wrapper for pio_core (ADR 0031): flat ports only, protocol
 // pins EXTERNAL (straight to pads, off the switch matrix), program/divisor/
-// pin map from ConfigBits. Switch-matrix budget: 14 inputs (<= 32), 8 outputs
+// pin map from ConfigBits. Switch-matrix budget: 15 inputs (<= 32), 8 outputs
 // (<= 8). ConfigBits layout (220 bits, LSB first): PROG[191:0] = 16 x 12-bit
 // instructions (instruction n at [12n +: 12]), DIV[11:0], MAP[15:0]
 // (pio_pkg::pio_map_t). Generate values with blocks/pio/sw/pio_asm.py.

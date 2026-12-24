@@ -1,6 +1,6 @@
 # Chip-level tests through the Tiny Tapeout pins, in cocotb. Icarus, not Verilator: it
 # keeps unknown values, so a register without a reset shows up as X instead of 0.
-# usage: pixi run make -C <here> BUILD=<build dir of bridges/run.sh>, with PDK_ROOT set
+# usage: pixi run -e chip make -C <here> BUILD=<build dir of bridges/run.sh>, with PDK_ROOT set
 GIT_TOP := $(shell git rev-parse --show-toplevel)
 TT_TOP  := $(realpath $(CURDIR)/..)
 ifndef BUILD

@@ -25,10 +25,10 @@ iverilog -g2012 -s bridge_tb -o tb.vvp fabric/* bridge_tb.v 2> >(grep -v sorry >
 col=$(grep -m1 ',pio_bel,' "$proj/.FABulous/bel.txt" | cut -dY -f1)
 pads=$(grep -c ',IO_1_bidirectional_frame_config_pass,' "$proj/.FABulous/bel.txt")
 designs=(uart_to_spi spi_to_uart uart_to_i2c i2c_to_uart)
-[ "$pads" -ge 8 ] && designs+=(i2c_to_spi spi_to_can three_protocols)
-# Placement seeds, in the order above: best of 8 (the last two: 32) by post-layout timing on the 6-column
+[ "$pads" -ge 8 ] && designs+=(i2c_to_spi spi_to_can three_protocols uart_listener)
+# Placement seeds, in the order above: best of 8 (spi_to_can and three_protocols: 32) by post-layout timing on the 6-column
 # fabric (README). Time the bitstream before using another.
-read -ra seeds <<<"${SEEDS:-5 7 3 8 6 13 30}"
+read -ra seeds <<<"${SEEDS:-5 7 3 8 6 13 30 1}"
 
 for k in "${!designs[@]}"; do
   d=${designs[k]} seed=${seeds[k]}
@@ -53,7 +53,7 @@ for k in "${!designs[@]}"; do
   echo "$d: $(grep -oE 'FABULOUS_LC: *[0-9]+/ *[0-9]+' "$d.npnr.log" | head -1)"
 done
 
-# spi_to_can and three_protocols are checked by ../tt_top/cocotb/test_can.py and test_three.py.
+# The last three are checked in ../tt_top/cocotb/: test_can.py, test_three.py, test_snapshot.py.
 {
 vvp tb.vvp +mode=0 +n=200 +bitstream_hex=uart_to_spi.hex
 vvp tb.vvp +mode=1 +n=200 +bitstream_hex=spi_to_uart.hex
@@ -69,4 +69,4 @@ if [ "$pads" -ge 8 ]; then
   vvp tb.vvp +mode=4 +addr=51 +n=4 +bitstream_hex=i2c_to_spi.hex
 fi
 } | tee sim.log
-[ "$(grep -c ': PASS$' sim.log)" = $((${#designs[@]} == 7 ? 10 : 7)) ] || { echo "FAILED" >&2; exit 1; }
+[ "$(grep -c ': PASS$' sim.log)" = $((${#designs[@]} == 8 ? 10 : 7)) ] || { echo "FAILED" >&2; exit 1; }

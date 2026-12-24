@@ -13,6 +13,12 @@ cocotb and SymbiYosys. Design decisions are recorded as ADRs in [`docs/adr/`](do
 │   ├── basic/                general-purpose primitives
 │   │   ├── rtl/
 │   │   └── verif/tb/         cocotb testbenches
+│   ├── pio/                  programmable I/O engine and the FPGA chip built around it
+│   │   ├── rtl/
+│   │   ├── sw/               assembler, model, PIO programs, recorder decoder
+│   │   ├── docs/             submission summary, figures, waveforms
+│   │   │   └── integration/fabulous_2_3/  the fabric, user designs, Tiny Tapeout top
+│   │   └── verif/            cocotb, model tests, SymbiYosys proofs
 │   └── stochastic/            stochastic-computing blocks
 │       ├── rtl/
 │       ├── docs/waveforms/   WaveDrom sources (.json) + rendered .svg
@@ -42,6 +48,17 @@ cocotb and SymbiYosys. Design decisions are recorded as ADRs in [`docs/adr/`](do
 | [`counter_sync`](blocks/basic/rtl/counter_sync.sv) | Synchronous-reset variant of `counter` |
 | [`axis_fifo`](blocks/basic/rtl/axis_fifo.sv) | Toy AXI-Stream FIFO for bootstrapping verification infrastructure (not for production use) |
 
+### Programmable I/O
+
+The chip for the Protocol Emulator competition is described in
+[`blocks/pio/docs/submission.md`](blocks/pio/docs/submission.md).
+
+| Name | Description |
+|---|---|
+| [`pio_core`](blocks/pio/rtl/pio_core.sv) | Programmable I/O sequencer: one state machine, 16 instructions of 12 bits, 4 pins |
+| [`pio_bel`](blocks/pio/rtl/pio_bel.sv) | `pio_core` as a FABulous fabric element, program and pin map from configuration bits |
+| [`recorder`](blocks/pio/rtl/recorder.sv) | Records pin changes or a design's data in a ring, with a trigger |
+
 ### Stochastic Computing
 
 | Name | Description |
@@ -65,6 +82,9 @@ flip-flops without an async reset input (see [ADR 0020](docs/adr/0020-synchronou
 | [`base_tb.py`](common/verif/base_tb.py) | Protocol-agnostic cocotb testbench base |
 | [`axis_tb.py`](common/verif/axis_tb.py) | AXI-Stream cocotb testbench support on top of `BaseTB` |
 | [`ma_clkrst.py`](common/verif/ma_clkrst.py) | Shared cocotb clock/reset helpers |
+| [`pin_models.py`](common/verif/pin_models.py) | UART, SPI and I2C bus partners at pin level |
+| [`tt_chip_tb.py`](common/verif/tt_chip_tb.py) | cocotb bench for a whole Tiny Tapeout chip (`chip` environment) |
+| [`tt_tb.v`](common/verif/tt_tb.v) | Its toplevel: pulled-up pads, optional pad delay |
 
 ## Getting Started
 
@@ -86,8 +106,9 @@ All tasks (`pixi task list` prints these descriptions from `pixi.toml`):
 | **Simulation** | |
 | `run-regression` | Every cocotb testbench plus the `common/verif` pytest unit tests. |
 | `sweep-widths <tb-dir> <width>...` | One cocotb testbench at several `WIDTH` values. |
+| `pixi run -e chip make -C blocks/pio/docs/integration/fabulous_2_3/tt_top/cocotb ...` | Whole-chip tests. The separate environment `chip` adds Icarus Verilog and the UART, SPI, I2C and CAN packages (ADR 0034). |
 | **Formal** | |
-| `run-formal` | Every SymbiYosys proof (`blocks/*/verif/formal/*/*.sby`). |
+| `run-formal` | Every SymbiYosys proof (`blocks/**/verif/formal/*/*.sby`). |
 | `formal <file.sby>` | One SymbiYosys proof; output under `build/formal/`. |
 | `python scripts/check_mutants.py <file.sby> [task]` | Put the bugs listed in `<file>.mutants` in the design, one at a time, and check that the proof notices each. |
 | **Python** | |
