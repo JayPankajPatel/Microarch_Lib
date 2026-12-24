@@ -2,7 +2,8 @@
 // 256 x 16 bits, one access per clock: two of IHP's 256 x 8 memories side by side, always enabled:
 // without A_WEN or A_REN they do nothing. The single 256 x 16 one is 119 um tall, too tall for the strip
 // above the fabric. Self-test is off (A_BIST_EN), so the memory ignores its inputs. Each gets the signal of
-// the pin beside it: constants would need 50 more cells and wires where the chip has no room for them.
+// the pin beside it: constants would need 50 more cells and wires where the chip has no room for them. Their
+// timing checks all refer to A_BIST_CLK, which stands still; they cost at most 0.07 mW per memory (ADR 0043).
 module recorder_ram (
     input  wire        clk,
     input  wire [7:0]  addr,

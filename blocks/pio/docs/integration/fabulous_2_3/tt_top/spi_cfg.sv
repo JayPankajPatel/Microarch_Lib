@@ -125,6 +125,7 @@ module spi_cfg #(
         assign frame_strobe[c*20+:20] = {20{on}} & (c < FAR ? addr[19:0] : ~far_n);
     end
     wire _unused = &{1'b0, addr[26:20]};
+    if ($bits(r) != 15) $error("spi_cfg_state has 15 bits, ctrl_t needs another number for this ROWS");
 endmodule
 
 // The state's registers. Synthesis keeps this module, so their reset stays a gate right in front of

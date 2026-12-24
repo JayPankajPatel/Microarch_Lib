@@ -147,7 +147,11 @@ What made it fit is fewer wires through the gap, not fewer gates:
   over single bits instead of 16 bits of data and 8 of address.
 - **The memory with the low byte is the right one.** That byte is the pin levels, and the PIO pins are on that side.
 - **One pin watcher** (`pin_watch.sv`) for recorder and player: synchronizers, trigger and the count of time.
-- The memories' unused self-test inputs get the signal of the pin beside them instead of a constant from far away.
+- The memories' unused self-test inputs get the signal of the pin beside them instead of a constant from far away. `A_BIST_EN` and `A_BIST_CLK` stay 0.
+  IHP's files allow it: with `A_BIST_EN` = 0 the datasheet's table says "No Operation" for every other self-test input, and all their
+  setup and hold checks refer to `A_BIST_CLK`, so timing analysis lists these 52 pins as unconstrained. They do cost a little power, because the Liberty files' terms for
+  them depend on `A_BIST_MEN` (1 here), not on `A_BIST_EN`: at most 0.07 mW per memory if every input changes in every clock. That is
+  inside the 1 mW assumed for each (ADR 0032). In simulation, random and unknown values on them changed nothing in 200,000 random clocks.
 - Synthesis for area (`AREA 0`), because the strip has time to spare at 50 MHz and no room.
 
 The gap stays nearly full, so a small change of the source can need another placement density or synthesis strategy. Expect
@@ -155,7 +159,7 @@ to try several.
 
 One rule came out of it. **The loader's state registers are a module that synthesis must keep** (`spi_cfg_state`). Otherwise `AREA` mixes the
 synchronous reset into a counter bit, as `!(b | !b)`: 0 on the chip, but unknown forever in a simulation that starts with unknown
-values, and then no test runs on the netlist. No choice of settings prevented it reliably.
+values, and then no test runs on the netlist. No choice of settings prevented it reliably. Its width is a plain number, 15, and `spi_cfg` stops with an error if another number of rows needs more or fewer bits.
 
 Tried without success: other places for the memories (1,890 to 4,135), less dense placement (4,694 and more). Rejected on
 paper: counters built as shift registers with feedback (LFSR). They save speed, not area, and an address must count in order.
