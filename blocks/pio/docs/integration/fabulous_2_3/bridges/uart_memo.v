@@ -19,23 +19,25 @@ module uart_memo #(
     wire heard_valid, tx_ready;
 
     reg [2:0] send;  // [1] is safe to use, [2] is one clock older
-    reg [2:0] step;  // 0 low half, 3 high half and send; the others wait 3 clocks for the memory
+    reg [2:0] step;  // 0 low half, 4 high half and send; the others wait for the memory
     reg [3:0] low;
+    reg next;        // a flip-flop: from the PIO's ready to the memory in one clock is too far for 50 MHz
     wire turn = send[1] != send[2];
-    wire go = send[2] && step == 3'd3;
+    wire go = send[2] && step == 3'd4;
     always @(posedge clk)
         if (!rst_n) begin
             send <= 3'd0;
             step <= 3'd0;
             low  <= 4'd0;
+            next <= 1'b0;
         end else begin
             send <= {send[1:0], io_in[5]};
-            if (turn || !send[2]) step <= 3'd4;
-            else if (step != 3'd3 || tx_ready) step <= step == 3'd5 ? 3'd0 : step + 3'd1;
+            if (turn || !send[2]) step <= 3'd5;
+            else if (step != 3'd4 || tx_ready) step <= step + 3'd1;
+            next <= send[2] && !turn && (step == 3'd0 || (go && tx_ready));
             if (step == 3'd0) low <= q;
         end
 
-    wire next = send[2] && (step == 3'd0 || (go && tx_ready));
     assign io_out = {turn, 1'b0, next, heard_valid && !send[2], heard};
     assign io_oeb = 8'b0000_0000;
 

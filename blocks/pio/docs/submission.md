@@ -24,11 +24,12 @@ An FPGA whose fabric has programmable I/O engines (PIOs) as hard blocks, next to
 | `spi_to_can` | SPI memory to CAN 2.0A at 500 kbit/s, transmit only, with arbitration and ACK | 58 | 61 MHz |
 | `three_protocols` | UART (both directions), SPI and I2C, all at the same time | 54 | 57 MHz |
 | `uart_to_spi`, `spi_to_uart` | UART, SPI mode 0 | 7, 14 (+ 4) | 58, 53 MHz |
-| `uart_to_i2c`, `i2c_to_uart` | UART, I2C with clock stretching and repeated START | 16, 16 (+ 4, + 5) | 62, 55 MHz |
+| `uart_to_i2c`, `i2c_to_uart` | UART, I2C with clock stretching and repeated START | 16, 16 (+ 4, + 5) | 62, 56 MHz |
 | `i2c_to_spi` | I2C, SPI mode 0 | 27 (+ 5) | 61 MHz |
 | `uart_listener` | listens to a UART line and records up to 510 bytes of it | 0 (+ 2) | 109 MHz |
 | `spi_fault` | corrupts one chosen bit of a passing SPI write | 24 (+ 2) | 61 MHz |
-| `uart_memo` | keeps what a UART line says in the chip's memory and says it again on request | 19 (+ 2) | 55 MHz |
+| `uart_memo` | keeps what a UART line says in the chip's memory and says it again on request | 19 (+ 2) | 53 MHz |
+| `can_from_sram` | CAN 2.0A as above, without a memory chip: a UART character sends one of eight frames in the chip's memory | 55 (+ 3) | 54 MHz |
 
 SPI modes 1 to 3 have PIO programs too. They are tested on the PIO itself, not in a design on the fabric. The designs run at 50 MHz; CAN reaches 1 Mbit/s at 40 MHz with another bitstream. "+" are cells that only supply constants.
 
@@ -62,6 +63,7 @@ All I/O is 3.3 V on the demo board. Until a bitstream is complete, only the load
 | `uart_listener` | | `[4]` the line, 115,200 baud, never driven | in 1 `en`; out 3 to 0 data and 4 strobe and 5 trigger (first byte) for the recorder | none |
 | `spi_fault` | | | in 1 `arm`, 2 SCK, 3 MOSI, 4 CS_n, 5 invert or force low; out 3 MOSI to the target, 4 `hit`, 2 the flip-flops' copy | SPI controller and target, MOSI cut and led through the chip |
 | `uart_memo` | `[0]` UART out, 115,200 baud | `[4]` UART in | in 5 `send`: low records, high sends from the start address; taken by the memory: in 4 to 1 the bits read, out 3 to 0 data, 4 write, 5 next, 7 rewind | none (a USB-UART adapter to test) |
+| `can_from_sram` | `[0]` UART in, 115,200 baud; the other three are not used | `[4]` TXD, `[5]` RXD | out 3 a request waits, 6 low during a frame; taken by the memory: in 4 to 1 the bits read, out 3 to 0 and 6 address, 5 next | CAN transceiver, 3.3 V side |
 
 `uio[3:0]` lists pins 0, 1, 2, 3 in that order, `uio[7:4]` pins 4, 5, 6, 7. Put a resistor in series with a pin that another device might drive as well. No Pmod is required.
 
@@ -84,6 +86,9 @@ All I/O is 3.3 V on the demo board. Until a bitstream is complete, only the load
 - **Read it:** pull `rst_n` low, send the word `FAB0FABD` and keep clocking `SCK`. `uo_out[1]` sends all 4,096 bits, after any of the three uses. `snapshot.py` decodes a recording.
 - **Fill it:** after the reset and before the bitstream, send `FAB0FABE` and 512 bytes, then raise `CS_n`.
 - **Choose its use** in the bitstream's last word: bits 10 and 9 are the mode, 18 to 11 its options, 8 to 0 the recorder's settings and the trigger. `settings()`, `replay_settings()` and `memory_settings()` in `snapshot.py` make them. All 0 records without a trigger. Details: [ADR 0043](../../../docs/adr/0043-one-memory-three-uses.md).
+- **Record, change, replay:** record with any design, read the memory, and let `blocks/pio/sw/bus_trace.py` invert one bit (`flip`) or move one edge (`move`). Fill the memory with its output and load a bitstream with `replay_settings()`. In simulation an SPI target then reads one bit differently, and a UART receiver shows by how much an edge may move (`test_perturb.py`).
+- **Look at a recording:** `bus_trace.py vcd` writes a file for sigrok or PulseView. [Samples](traces/README.md), and what sigrok reads in them.
+- **CAN frames:** `can_image()` in `blocks/pio/sw/can_slots.py`, then `can_from_sram` with `memory_settings()`.
 
 ## Verification
 
@@ -97,15 +102,15 @@ All I/O is 3.3 V on the demo board. Until a bitstream is complete, only the load
 | Recorder | proven: order, freeze, one entry per change | proven, 26 of 26 |
 | Replay, and memory for a design | proven: every entry, wait and address | proven, 23 of 23 and 21 of 21 |
 | PIO UART | proven against OpenTitan's receiver and transmitter, any data, any gap | proven, 20 of 20 |
-| Whole chip, RTL | 33 tests, each alone, 3 random seeds: bitstreams loaded through the pins; UART, SPI, I2C and CAN partners from published packages | 99 of 99 |
-| Whole chip, after layout | the same tests and seeds on the netlist, zero delay, unknown start values | 99 of 99 |
-| Pads | the same tests on RTL with 10 ns from output to input, 1 seed | 33 of 33 |
-| Swapping designs | all 100 pairs of our ten designs, with the safe order; and a proof that the fabric cannot invert a signal while its tables are off | 100 of 100, proven |
+| Whole chip, RTL | 45 tests, each alone, 3 random seeds: bitstreams loaded through the pins; UART, SPI, I2C and CAN partners from published packages | 135 of 135 |
+| Whole chip, after layout | the same tests and seeds on the netlist, zero delay, unknown start values | 135 of 135 |
+| Pads | the same tests on RTL with 10 ns from output to input, 1 seed | 45 of 45 |
+| Swapping designs | all 121 pairs of our eleven designs, with the safe order; and a proof that the fabric cannot invert a signal while its tables are off | 121 of 121, proven |
 | Layout | Tiny Tapeout's build and precheck, run locally and on GitHub with the same layout as result; power traced in the GDS, supply drop, current density | clean, 10 of 10, 10.7 mV, at most 87% of the limit |
 
 **Not verified:** silicon, a real board or bus, and simulation with real gate delays. An emulation of the fabric on a Kintex UltraScale+ card is built and meets timing, but has not been run on the card. No video exists yet.
 
-The reasons behind each decision are in [`docs/adr/`](../../../docs/adr/README.md), 0030 to 0043. How to rebuild everything: [`fabulous_2_3/README.md`](integration/fabulous_2_3/README.md). Instruction set: [design document](../../../docs/design-specs/2026-12-21-pio-design.md).
+The reasons behind each decision are in [`docs/adr/`](../../../docs/adr/README.md), 0030 to 0044. How to rebuild everything: [`fabulous_2_3/README.md`](integration/fabulous_2_3/README.md). Instruction set: [design document](../../../docs/design-specs/2026-12-21-pio-design.md).
 
 ## How AI was used
 

@@ -5,9 +5,13 @@ What the snapshot shows is compared with what the bus partners saw on the same p
 
 from __future__ import annotations
 
+import os
 import random
+from collections.abc import Sequence
+from pathlib import Path
 
 import cocotb
+from bus_trace import Trace, vcd
 from cocotb.triggers import FallingEdge
 from cocotbext.spi import SpiConfig
 from cocotbext.uart import UartSource
@@ -16,8 +20,20 @@ from test_chip import FAST, ChipTB
 
 from tt_chip_tb import SpiRecorder
 
+SPI_AND_I2C = ("SDA", "SCL", None, None, "SCK", "MOSI", "MISO", "CS_n")
 READ, FILL = 0xFAB0_FABD, 0xFAB0_FABE
 SCK, MOSI, MISO, CS_N = 1, 2, 4, 8  # pads of the SPI designs
+
+
+def keep(
+    name: str, trace: Trace, names: Sequence[str | None], dump: bytes = b""
+) -> None:
+    """With TRACE_DIR set: save a recording for sigrok-cli or PulseView, and the dump it is from."""
+    folder = os.environ.get("TRACE_DIR")
+    if folder:
+        Path(folder, f"{name}.vcd").write_text(vcd(trace, names))
+        if dump:
+            Path(folder, f"{name}.bin").write_bytes(dump)
 
 
 class SnapshotTB(ChipTB):
@@ -112,7 +128,9 @@ async def spi_among_other_traffic(dut):
     # Reset releases SCK and CS_n at once, SCK rising to its pull-up: no traffic to model.
     target._run_coroutine_obj.cancel()
     await tb.stop()
-    got = decode(await tb.read())
+    dump = await tb.read()
+    got = decode(dump)
+    keep("spi_and_i2c", got.changes(), SPI_AND_I2C, dump)
     assert len(got.entries) == RING and not got.triggered and not got.fabric
     out, back = spi_bytes(got, first_pin=4)
     dut._log.info(f"coverage: {len(out)} bursts in the snapshot")

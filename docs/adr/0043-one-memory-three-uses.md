@@ -215,4 +215,4 @@ The fabric this is written for is that of the last layout, `eFPGA.gds` SHA-256 `
 
 ## More Information
 
-Extends ADR 0039. Issues #29, #30 and #31.
+Extends ADR 0039. Issues #29, #30 and #31. ADR 0044 corrects the speed of `uart_memo`: 55 MHz leaves out the path to the memory.

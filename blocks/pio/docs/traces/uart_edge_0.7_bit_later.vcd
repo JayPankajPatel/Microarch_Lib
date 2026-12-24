@@ -1,0 +1,14 @@
+$timescale 1 ns $end
+$var wire 1 % UART $end
+$enddefinitions $end
+#0
+1%
+#9600
+0%
+#18240
+1%
+#58860
+0%
+#87360
+1%
+#87380

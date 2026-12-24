@@ -49,3 +49,4 @@ To add a new one: copy `template.md` (base format is [MADR](https://adr.github.i
 | [0041](0041-reload-order-that-cannot-oscillate.md) | Designs are swapped in an order in which no half-loaded table is visible and nothing inverts while the routing is mixed, so no loop can oscillate | Accepted |
 | [0042](0042-demo-board-clock-50-mhz.md) | The demo board clocks the chip at 50 MHz, exactly half of a 100 MHz system clock | Accepted |
 | [0043](0043-one-memory-three-uses.md) | The recorder's memory can also replay pins or belong to the loaded design: times in the recorder's 8-bit code, a stream with a settable address, chosen by the bitstream's last word | Accepted |
+| [0044](0044-can-from-the-chips-memory.md) | CAN sends one of eight frames from the chip's memory, asked for by a UART character: the frame's number is its address; designs are also timed through their pads | Accepted |
