@@ -101,9 +101,9 @@ All I/O is 3.3 V on the demo board. Until a bitstream is complete, only the load
 | Whole chip, after layout | the same tests and seeds on the netlist, zero delay, unknown start values | 99 of 99 |
 | Pads | the same tests on RTL with 10 ns from output to input, 1 seed | 33 of 33 |
 | Swapping designs | all 100 pairs of our ten designs, with the safe order; and a proof that the fabric cannot invert a signal while its tables are off | 100 of 100, proven |
-| Layout | Tiny Tapeout's build and precheck, run locally; power traced in the GDS, supply drop, current density | clean, 10 of 10, 10.7 mV, at most 87% of the limit |
+| Layout | Tiny Tapeout's build and precheck, run locally and on GitHub with the same layout as result; power traced in the GDS, supply drop, current density | clean, 10 of 10, 10.7 mV, at most 87% of the limit |
 
-**Not verified:** silicon, a real board or bus, simulation with real gate delays, and the build on GitHub (to be run before submission). An emulation of the fabric on a Kintex UltraScale+ card is built and meets timing, but has not been run on the card. No video exists yet.
+**Not verified:** silicon, a real board or bus, and simulation with real gate delays. An emulation of the fabric on a Kintex UltraScale+ card is built and meets timing, but has not been run on the card. No video exists yet.
 
 The reasons behind each decision are in [`docs/adr/`](../../../docs/adr/README.md), 0030 to 0043. How to rebuild everything: [`fabulous_2_3/README.md`](integration/fabulous_2_3/README.md). Instruction set: [design document](../../../docs/design-specs/2026-12-21-pio-design.md).
 

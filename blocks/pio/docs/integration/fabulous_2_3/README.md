@@ -240,4 +240,8 @@ Start from [ttihp-verilog-template](https://github.com/TinyTapeout/ttihp-verilog
 
 Rehearsed locally on 2026-12-24 (LibreLane 3.1.0, `tt-support-tools` `18d8371`): the build passes, precheck 10 of 10, and all 33 chip tests pass on the netlist, each alone in its own simulation with three random seeds. Run them that way (`tt_top/cocotb/each_alone.sh`): together, one test's design leaves the fabric's flip-flops known for the next, which hid registers without a reset.
 
-Not covered: the build on GitHub itself, gate simulation with real delays, dynamic supply drop.
+The same build on GitHub (2026-12-24, sources of `a16b64d`) passes too: precheck 10 of 10, 33 of 33 tests on the netlist. Its GDS differs from the local one only in the dates stored in it, and the netlist is byte-identical.
+
+**Known failure: the `viewer` job.** GitHub marks the whole run as failed because of this job alone. It publishes a 3D view of the layout to GitHub Pages, which is off for our private submission repository, so it gets a 404. It runs after `gds` and does not change the chip. Judge the run by `gds`, `precheck` and `gl_test`. To make it pass, enable Pages with "GitHub Actions" as source; check first who can see the page, since it shows the layout.
+
+Not covered: gate simulation with real delays, dynamic supply drop.
