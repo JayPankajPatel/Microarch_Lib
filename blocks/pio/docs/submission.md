@@ -27,8 +27,11 @@ An FPGA whose fabric has programmable I/O engines (PIOs) as hard blocks, next to
 | `uart_to_i2c`, `i2c_to_uart` | UART, I2C with clock stretching and repeated START | 15, 15 (+ 3 to 5) | 58, 58 MHz |
 | `i2c_to_spi` | I2C, SPI mode 0 | 28 (+ 3 to 5) | 55 MHz |
 | `uart_listener` | listens to a UART line and records up to 510 bytes of it | 0 | 109 MHz |
+| `spi_fault` | corrupts one chosen bit of a passing SPI write | 24 (+ 2) | 61 MHz |
 
-SPI modes 1 to 3 have PIO programs too. They are tested on the PIO itself, not in a design on the fabric. The designs run at 50 MHz; CAN reaches 1 Mbit/s at 40 MHz with another bitstream. "+ 3 to 5" are cells that only supply constants.
+SPI modes 1 to 3 have PIO programs too. They are tested on the PIO itself, not in a design on the fabric. The designs run at 50 MHz; CAN reaches 1 Mbit/s at 40 MHz with another bitstream. "+" are cells that only supply constants.
+
+`spi_fault` shows what a processor is too slow for: the data crosses the chip in 11.5 ns (slow corner, without pads), about half a clock. Flip-flops on the same chip take 40 to 60 ns, a 50 MHz processor at least 100 ns ([how these were found](integration/fabulous_2_3/README.md#changing-a-bit-while-it-passes)).
 
 Not done: receiving CAN, CAN error frames, USB, Ethernet.
 
@@ -56,6 +59,7 @@ All I/O is 3.3 V on the demo board. Until a bitstream is complete, only the load
 | `uart_to_i2c`, `i2c_to_uart` | `[0]` SDA, `[1]` SCL | `[4]` UART, 115,200 baud | in 1 `en` | I2C memory at address 0x50, pull-ups |
 | `i2c_to_spi` | `[0]` SDA, `[1]` SCL | SCK, MOSI, MISO, CS_n | in 1 `en`, 3 and 2 register 0x28 to 0x2B; out 4 the target did not answer, 6 last bit of the byte written, 7 toggles per byte | I2C device at address 0x50, pull-ups; SPI target |
 | `uart_listener` | | `[4]` the line, 115,200 baud, never driven | in 1 `en`; out 3 to 0 data and 4 strobe and 5 trigger (first byte) for the recorder | none |
+| `spi_fault` | | | in 1 `arm`, 2 SCK, 3 MOSI, 4 CS_n, 5 invert or force low; out 3 MOSI to the target, 4 `hit`, 2 the flip-flops' copy | SPI controller and target, MOSI cut and led through the chip |
 
 `uio[3:0]` lists pins 0, 1, 2, 3 in that order, `uio[7:4]` pins 4, 5, 6, 7. Put a resistor in series with a pin that another device might drive as well. No Pmod is required.
 

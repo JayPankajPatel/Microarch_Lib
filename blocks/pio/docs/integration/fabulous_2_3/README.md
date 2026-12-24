@@ -58,9 +58,9 @@ An edge tile that also carries the two pads of the old `E_IO` tile, so the fabri
 
 ## Bridges: SPI and I2C on the fabric
 
-`bridges/` has eight user designs. The first five join two protocols, one per PIO tile: the PIOs do the
+`bridges/` has nine user designs. The first five join two protocols, one per PIO tile: the PIOs do the
 protocols, and the logic cells only hand over words and collect results. In `spi_to_can` and `three_protocols` the logic cells do
-what the PIOs cannot (below). `uart_listener` feeds the recorder.
+what the PIOs cannot (below). `uart_listener` feeds the recorder. `spi_fault` uses no PIO: it corrupts a bit of a passing SPI write.
 
 | Design | What it does | Logic cells | Max clock, slow corner |
 |---|---|---|---|
@@ -72,8 +72,9 @@ what the PIOs cannot (below). `uart_listener` feeds the recorder.
 | `spi_to_can` | reads a frame from an SPI memory and sends it on a CAN bus (needs 8 pads) | 55 | 61 MHz |
 | `three_protocols` | UART, SPI and I2C at once, the UART made of logic cells (needs 8 pads) | 52 | 57 MHz |
 | `uart_listener` | only listens to a UART line and hands the bytes to the recorder (needs 8 pads) | 0 | 109 MHz |
+| `spi_fault` | sits in the MOSI wire and corrupts one chosen bit of a write (needs 8 pads) | 24 | 61 MHz |
 
-Speeds are for the 6-column fabric. The counts are nextpnr's; the bitstream uses 3 to 5 more cells to supply constants (`spi_to_can`: 58 of 64). The first four also fit the 3-column one (16 cells) at 56 to 65 MHz.
+Speeds are for the 6-column fabric. The counts are nextpnr's; the bitstream uses 2 to 5 more cells to supply constants (`spi_to_can`: 58 of 64). The first four also fit the 3-column one (16 cells) at 56 to 65 MHz.
 
 - `run.sh <project> <build>` builds the bitstreams and checks them on the fabric RTL. `run_gates.sh` repeats the checks on the hardened tiles' netlists.
 - `bridge_tb.v` models the UART, SPI target and I2C target from the pads, with random data and clock stretching. It checks the I2C edges against the Fast-mode (400 kHz) limits at a 50 MHz fabric clock.
@@ -116,6 +117,39 @@ The I2C bus pauses while its byte goes out: the UART sends straight from the PIO
 | Pads out 2, 3 | high while the I2C target does not answer its address, UART out |
 | PIO row 1 | SCK, MOSI, MISO, CS_n |
 | PIO row 2 | SDA, SCL (pull-ups) |
+
+### Changing a bit while it passes
+
+`spi_fault` sits in an SPI bus's MOSI wire. The data goes from pin to pin through lookup tables and wires only. Clocked logic
+watches SCK, MOSI and CS_n, and sets `hit` ahead of the bit to corrupt.
+
+| Pads | |
+|---|---|
+| in 0, 1 | `rst_n`, `arm` |
+| in 2, 3, 4 | SCK, MOSI from the controller, CS_n |
+| in 5 | 0: invert the bit, 1: force it low |
+| out 3 | MOSI to the target |
+| out 2, 4 | MOSI through three flip-flops, to compare; `hit`, to trigger a scope |
+
+It hits bit 16 of every burst that starts with 02: the first data bit after an 8-bit address. Both are parameters.
+
+| Chip pin to chip pin | Slow, 1.08 V 125 C | Typical | Fast, 1.32 V -40 C |
+|---|---|---|---|
+| `ui_in[3]` to `uo_out[3]` | 11.5 ns | 7.2 ns | 4.7 ns |
+
+`timing/pin_sta.tcl` gives these numbers from the wires of the chip's and the tiles' layouts. The pads are not in them: Tiny Tapeout's
+add about 10 ns for both, an estimate. At 50 MHz, others need:
+
+| Same job, pads not counted | Delay | How it was found |
+|---|---|---|
+| this design | 11.5 ns or less | timing analysis of the layout |
+| flip-flops on this chip: two to synchronize, one for the output | 40 to 60 ns | simulated, pad out 2 |
+| a processor, one clock per instruction and pin access | 100 to 120 ns, more if it is not yet waiting in a loop | counted: 1 to 2 clocks to synchronize, then read, test, branch, write |
+
+- The processor's count is the best case, for a 50 MHz one. At 150 MHz it would be 33 to 40 ns.
+- An XOR gate on the board is faster than this chip. It does not know which bit to change.
+- To hit a bit, use SCK up to clk/6 (8 MHz): `hit` settles 40 to 60 ns after the SCK edge before it. Disarmed, up to about 20 MHz passes.
+- `tt_top/cocotb/test_fault.py` checks this on RTL and on the netlist, at random phases to the clock. Those have no gate delays, so its target reads the wire as it was 22 ns before.
 
 ## Tiny Tapeout top
 
