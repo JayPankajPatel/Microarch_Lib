@@ -10,6 +10,7 @@ from dataclasses import dataclass
 
 RING = 255
 POST = (63, 127, 191, 254)  # entries kept after the trigger, by settings bits [8:7]
+TRIGGERS = (*(f"pin{i}" for i in range(8)), "fabric")  # by settings bits [5:2]
 
 
 def settings(
@@ -19,11 +20,20 @@ def settings(
     rising: bool = True,
     post: int = 1,
 ) -> int:
-    """Bits [8:0] of the bitstream's last word, to record. trigger: "pin0" to "pin7" or "fabric"."""
-    word = int(fabric) | post << 7
+    """Bits [8:0] of the bitstream's last word, to record. trigger: "pin0" to "pin7" or "fabric".
+
+    The mode is right above them. A value that is too large must not get there: with mode 1 the chip
+    drives the pins it should listen to.
+    """
+    if post not in range(len(POST)):
+        raise ValueError(f"post is 0 to {len(POST) - 1}, not {post}")
+    word = int(bool(fabric)) | post << 7
     if trigger is not None:
-        source = 8 if trigger == "fabric" else int(trigger.removeprefix("pin"))
-        word |= 1 << 1 | source << 2 | int(rising) << 6
+        if trigger not in TRIGGERS:
+            raise ValueError(
+                f"trigger is one of {', '.join(TRIGGERS)}, not {trigger!r}"
+            )
+        word |= 1 << 1 | TRIGGERS.index(trigger) << 2 | int(bool(rising)) << 6
     return word
 
 
@@ -36,12 +46,13 @@ def replay_settings(
 ) -> int:
     """The same, to play the memory on the PIO pins."""
     start = settings(trigger=trigger, rising=rising, post=0)
-    return 1 << 9 | int(loop) << 11 | int(open_drain) << 12 | start
+    return 1 << 9 | int(bool(loop)) << 11 | int(bool(open_drain)) << 12 | start
 
 
 def memory_settings(start: int = 0) -> int:
     """The same, to give the memory to the design. It starts at this word."""
-    assert 0 <= start <= 255
+    if not 0 <= start <= 255:
+        raise ValueError(f"the start word is 0 to 255, not {start}")
     return 2 << 9 | start << 11
 
 
@@ -61,6 +72,8 @@ def replay_image(changes: list[tuple[int, int]], pins: int) -> bytes:
     The first time is the wait at the start; with loop, also how long the last levels stay. It must
     be a time that one entry can hold: until 32 clocks any, then every 2nd, 4th, and so on.
     """
+    if not all(0 <= v <= 0xFF for v in (pins, *(levels for _, levels in changes))):
+        raise ValueError("pins and levels have a bit for each of the 8 pins, no more")
     entries: list[int] = []
     before = None
     for wait, levels in changes:

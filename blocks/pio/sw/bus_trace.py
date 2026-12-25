@@ -21,6 +21,12 @@ from pathlib import Path
 from snapshot import decode, replay_image
 
 Trace = list[tuple[int, int]]
+PINS = range(8)
+
+
+def check_pins(*pins: int | None) -> None:
+    if wrong := [p for p in pins if p is not None and p not in PINS]:
+        raise ValueError(f"pins are 0 to {PINS[-1]}, not {wrong[0]}")
 
 
 def vcd(changes: Trace, names: Sequence[str | None], clock_ns: int = 20) -> str:
@@ -55,6 +61,7 @@ def flip_bit(
     ``select`` is the chip select, active low: only clocks while it is low count, and outside a burst
     nothing changes. Without it every clock counts, and the first bit of a burst also covers the idle
     time before. Other wires do not matter."""
+    check_pins(clock, data, select)
     levels = [v for _, v in changes]
     off = 0 if select is None else 1 << select
     rising = [
@@ -62,7 +69,7 @@ def flip_bit(
         for i, (a, b) in enumerate(pairwise(levels))
         if b & ~a & 1 << clock and not b & off
     ]
-    if n >= len(rising):
+    if not 0 <= n < len(rising):
         raise ValueError(f"the trace has {len(rising)} bits, no bit {n}")
     first = rising[n]
     while first > 0 and not levels[first - 1] & (1 << clock | off):
@@ -78,13 +85,14 @@ def flip_bit(
 
 def move_edge(changes: Trace, *, pin: int, n: int, by: int) -> Trace:
     """Move the n-th edge of one pin by some clocks, later if positive. All other edges stay."""
+    check_pins(pin)
     now, levels, times = 0, {}, []
     for wait, v in changes:
         now += wait
         levels[now] = v
         times.append(now)
     edges = [b for a, b in pairwise(times) if (levels[a] ^ levels[b]) >> pin & 1]
-    if n >= len(edges):
+    if not 0 <= n < len(edges):
         raise ValueError(f"pin {pin} has {len(edges)} edges, no edge {n}")
     old, new = edges[n], edges[n] + by
     if new <= (edges[n - 1] if n else times[0]) or new >= (
@@ -124,18 +132,28 @@ def main(argv: Sequence[str] | None = None) -> None:
         command.add_argument("dump", type=Path)
         command.add_argument("out", type=Path, help="memory content for a replay")
         command.add_argument(
-            "--pins", type=int, nargs="+", required=True, help="pins to drive"
+            "--pins",
+            type=int,
+            choices=PINS,
+            nargs="+",
+            required=True,
+            help="pins to drive",
         )
-    for name in ("--clock", "--data", "--bit"):
-        flip.add_argument(name, type=int, required=True)
+    for name in ("--clock", "--data"):
+        flip.add_argument(name, type=int, choices=PINS, required=True)
+    flip.add_argument("--bit", type=int, required=True)
     flip.add_argument(
         "--select",
         type=int,
+        choices=PINS,
         help="chip select, active low: count and change bits only while it is low",
     )
-    for name in ("--pin", "--edge", "--by"):
+    move.add_argument("--pin", type=int, choices=PINS, required=True)
+    for name in ("--edge", "--by"):
         move.add_argument(name, type=int, required=True)
     args = top.parse_args(argv)
+    if args.command == "vcd" and len(args.names) > len(PINS):
+        top.error(f"--names has {len(args.names)} names, there are {len(PINS)} pins")
 
     changes = decode(args.dump.read_bytes()).changes()
     if args.command == "vcd":

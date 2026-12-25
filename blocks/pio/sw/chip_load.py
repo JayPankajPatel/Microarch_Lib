@@ -21,7 +21,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from safe_reload import END, HEADER, load_masks, read_words, split, swap
-from snapshot import memory_settings, replay_settings, settings
+from snapshot import TRIGGERS, memory_settings, replay_settings, settings
 
 ROWS = 2
 
@@ -57,7 +57,12 @@ def main(argv: Sequence[str] | None = None) -> None:
         metavar="START",
         help="give the memory to the design, from this word on",
     )
-    top.add_argument("--trigger", help="record or replay: pin0 to pin7, or fabric")
+    top.add_argument(
+        "--trigger",
+        choices=TRIGGERS,
+        metavar="SOURCE",
+        help="record or replay: pin0 to pin7, or fabric",
+    )
     top.add_argument("--falling", action="store_true", help="edge of the trigger")
     top.add_argument("--fabric", action="store_true", help="record the design's words")
     top.add_argument(
@@ -80,6 +85,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         top.error("--trigger does not go with --memory")
     if (args.falling or args.post is not None) and not args.trigger:
         top.error("--falling and --post need --trigger")
+    if args.memory is not None and not 0 <= args.memory <= 255:
+        top.error("--memory starts at a word from 0 to 255")
     if args.memory is not None:
         choice = memory_settings(args.memory)
     elif args.replay:

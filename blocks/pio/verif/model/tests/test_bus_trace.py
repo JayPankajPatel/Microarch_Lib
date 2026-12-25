@@ -249,3 +249,41 @@ def test_sigrok_reads_the_vcd(tmp_path) -> None:
     )  # fmt: skip
     assert "No channel" not in out.stdout + out.stderr, "sigrok guesses the wires then"
     assert bytes(int(x.split()[-1], 16) for x in out.stdout.splitlines()) == data
+
+
+@pytest.mark.parametrize(
+    "wrong",
+    [{"data": 8}, {"data": -1}, {"clock": 8}, {"select": 8}, {"select": -1}, {"n": -1}],
+)
+def test_flip_bit_wants_real_pins_and_bits(wrong) -> None:
+    """Pin 8 would be the time code's lowest bit, and a chip select that is not there was ignored."""
+    good = {"clock": 0, "data": 1, "select": 3, "n": 0}
+    bus_trace.flip_bit(spi_burst(b"\x5a"), **good)
+    with pytest.raises(ValueError):
+        bus_trace.flip_bit(spi_burst(b"\x5a"), **(good | wrong))
+
+
+@pytest.mark.parametrize("wrong", [{"pin": 8}, {"pin": -1}, {"n": -1}])
+def test_move_edge_wants_real_pins_and_edges(wrong) -> None:
+    good = {"pin": 0, "n": 2, "by": 1}
+    bus_trace.move_edge(spi_burst(b"\x5a"), **good)
+    with pytest.raises(ValueError):
+        bus_trace.move_edge(spi_burst(b"\x5a"), **(good | wrong))
+
+
+def test_command_line_refuses_pins_that_do_not_exist(tmp_path) -> None:
+    dump, out = tmp_path / "dump.bin", tmp_path / "out"
+    image = bytearray(replay_image(spi_burst(b"\x5a"), pins=0xFF))
+    image[510:] = bytes([image[511] + 1, 1])  # the recorder's header
+    dump.write_bytes(image)
+    flip = ["flip", str(dump), str(out), "--clock", "0", "--data", "1", "--bit", "0"]
+    bus_trace.main([*flip, "--pins", "0", "1"])
+    out.unlink()
+    for args in (
+        [*flip, "--pins", "0", "8"],
+        [*flip, "--select", "8", "--pins", "0"],
+        ["vcd", str(dump), str(out), "--names", *"abcdefghi"],
+    ):
+        with pytest.raises(SystemExit):
+            bus_trace.main(args)
+        assert not out.exists()

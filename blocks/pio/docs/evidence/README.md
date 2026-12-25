@@ -2,7 +2,7 @@
 
 For the claims in the [submission guide](../submission.md). Everything is simulation, proof or analysis of the layout; there is no silicon yet.
 
-- **Library** is this repository. The chip tests below ran on commit `7e82637`; later commits change documents and host scripts only (`draw.py`, `check_mutants.py`).
+- **Library** is this repository. The chip tests below ran on commit `7e82637`; later commits change documents and host scripts only (`draw.py`, `check_mutants.py`, and `snapshot.py`, `chip_load.py` and `bus_trace.py`, which now refuse values out of range and give the same output for all others).
 - **Build** is the Tiny Tapeout build of the submission repository, commit `949af75`, GitHub run 51715807276. That repository is private for now.
 - **Layout** is the signed-off one: netlist SHA-256 `d13f4076…`, `eFPGA.gds` `febac62a…`. The Build made the same netlist, and the same GDS except for the dates inside.
 

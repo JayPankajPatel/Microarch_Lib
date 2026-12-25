@@ -87,3 +87,31 @@ def test_masks_of_the_real_fabric() -> None:
     for masks, bits in ((tables, 64 * 16), (from_ff, 64)):
         assert sum(w.bit_count() for words in masks.values() for w in words) == bits
         assert all(frame in FRAMES for frame in masks)
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        *(
+            ["--record", "--trigger", t]
+            for t in ("pin8", "pin64", "pin128", "pin256", "")
+        ),
+        *(["--replay", "--trigger", t] for t in ("pin8", "pin128")),
+        ["--memory", "--trigger", ""],
+        *(["--memory", n] for n in ("256", "1024", "-1")),
+    ],
+)
+def test_values_that_do_not_exist_write_nothing(tmp_path, args, capsys) -> None:
+    """--record --trigger pin128 used to select replay: the chip drove the bus it should listen to."""
+    design(tmp_path / "new.hex")
+    with pytest.raises(SystemExit) as stop:
+        run(tmp_path, *args)
+    assert stop.value.code == 2 and "error: " in capsys.readouterr().err
+    assert not (tmp_path / "out.bin").exists()
+
+
+@pytest.mark.parametrize("trigger", [*(f"pin{i}" for i in range(8)), "fabric"])
+def test_recording_never_plays(tmp_path, trigger) -> None:
+    design(tmp_path / "new.hex")
+    for extra in ([], ["--falling"], ["--post", "3"], ["--fabric"]):
+        assert run(tmp_path, "--record", "--trigger", trigger, *extra)[-1] >> 9 & 3 == 0

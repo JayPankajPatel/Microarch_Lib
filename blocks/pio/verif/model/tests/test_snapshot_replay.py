@@ -7,6 +7,7 @@ from snapshot import (
     memory_settings,
     replay_image,
     replay_settings,
+    settings,
     time_codes,
 )
 
@@ -62,3 +63,70 @@ def test_settings_bits() -> None:
     assert replay_settings(trigger="pin6", rising=False) == 0x200 | 6 << 2 | 1 << 1
     assert memory_settings() == 0x400
     assert memory_settings(0xFE) == 0x400 | 0xFE << 11
+
+
+BAD_TRIGGERS = [
+    "pin8",
+    "pin16",
+    "pin64",
+    "pin128",
+    "pin256",
+    "pin-1",
+    "pin",
+    "pin07",
+    "pin 1",
+    "3",
+    "",
+]
+
+
+@pytest.mark.parametrize("trigger", BAD_TRIGGERS)
+def test_only_real_triggers(trigger: str) -> None:
+    """The number goes in front of the mode bits: pin128 used to turn a recording into a replay."""
+    for make in (settings, replay_settings):
+        with pytest.raises(ValueError, match="trigger"):
+            make(trigger=trigger)
+
+
+@pytest.mark.parametrize("post", [-1, 4, 8])
+def test_only_real_post_lengths(post: int) -> None:
+    with pytest.raises(ValueError, match="post"):
+        settings(trigger="pin0", post=post)
+
+
+@pytest.mark.parametrize("start", [-1, 256, 1024])
+def test_only_real_start_words(start: int) -> None:
+    with pytest.raises(ValueError, match="start"):
+        memory_settings(start)
+
+
+def test_every_setting_keeps_to_its_mode() -> None:
+    """Whatever is asked for, bits 10 and 9 are the mode, and a recording has no options above them."""
+    triggers = [None, "fabric", *(f"pin{i}" for i in range(8))]
+    seen = set()
+    for trigger in triggers:
+        for rising in (False, True):
+            for flag in (False, True):
+                for post in range(4):
+                    word = settings(
+                        fabric=flag, trigger=trigger, rising=rising, post=post
+                    )
+                    assert word >> 9 == 0
+                    seen.add(word)
+                for drain in (False, True):
+                    word = replay_settings(
+                        loop=flag, open_drain=drain, trigger=trigger, rising=rising
+                    )
+                    assert word >> 9 & 3 == 1 and word >> 13 == 0
+    assert len(seen) == (1 + 9 * 2) * 2 * 4
+    assert all(memory_settings(i) >> 9 & 3 == 2 for i in range(256))
+
+
+@pytest.mark.parametrize(
+    ("changes", "pins"),
+    [([(1, 0x100)], 1), ([(1, -1)], 1), ([(1, 0)], 0x100), ([(1, 0)], -1)],
+)
+def test_image_has_8_pins(changes: list[tuple[int, int]], pins: int) -> None:
+    """A ninth level bit would land in the time code."""
+    with pytest.raises(ValueError, match="8 pins"):
+        replay_image(changes, pins)
