@@ -65,21 +65,21 @@ what the PIOs cannot (below). `uart_listener` feeds the recorder. `spi_fault` us
 
 | Design | What it does | Logic cells | Max clock, slow corner |
 |---|---|---|---|
-| `uart_to_spi` | each UART byte is one SPI write burst | 7 | 58 MHz |
+| `uart_to_spi` | each UART byte is one SPI write burst | 7 | 57 MHz |
 | `spi_to_uart` | sends `9F`, reads 3 bytes, sends them over UART | 14 | 53 MHz |
-| `uart_to_i2c` | each UART byte is written to I2C address 50 | 16 | 62 MHz |
-| `i2c_to_uart` | register read with repeated START, sent over UART | 16 | 56 MHz |
-| `i2c_to_spi` | register read, written to SPI; retries on a NACK (needs 8 pads) | 27 | 61 MHz |
-| `spi_to_can` | reads a frame from an SPI memory and sends it on a CAN bus (needs 8 pads) | 55 | 61 MHz |
-| `three_protocols` | UART, SPI and I2C at once, the UART made of logic cells (needs 8 pads) | 52 | 57 MHz |
-| `uart_listener` | only listens to a UART line and hands the bytes to the recorder (needs 8 pads) | 0 | 109 MHz |
+| `uart_to_i2c` | each UART byte is written to I2C address 50 | 16 | 59 MHz |
+| `i2c_to_uart` | register read with repeated START, sent over UART | 16 | 53 MHz |
+| `i2c_to_spi` | register read, written to SPI; retries on a NACK (needs 8 pads) | 27 | 58 MHz |
+| `spi_to_can` | reads a frame from an SPI memory and sends it on a CAN bus (needs 8 pads) | 55 | 58 MHz |
+| `three_protocols` | UART, SPI and I2C at once, the UART made of logic cells (needs 8 pads) | 52 | 56 MHz |
+| `uart_listener` | only listens to a UART line and hands the bytes to the recorder (needs 8 pads) | 0 | 82 MHz |
 | `spi_fault` | sits in the MOSI wire and corrupts one chosen bit of a write (needs 8 pads) | 24 | 61 MHz |
-| `uart_memo` | keeps what a UART line says in the chip's memory and says it again (needs 8 pads and the memory) | 19 | 53 MHz |
-| `can_from_sram` | sends one of eight CAN frames in the chip's memory when a UART character asks for it (needs 8 pads and the memory) | 55 | 54 MHz |
+| `uart_memo` | keeps what a UART line says in the chip's memory and says it again (needs 8 pads and the memory) | 19 | 52 MHz |
+| `can_from_sram` | sends one of eight CAN frames in the chip's memory when a UART character asks for it (needs 8 pads and the memory) | 55 | 53 MHz |
 
-Speeds are for the 6-column fabric. The counts are nextpnr's; the bitstream uses 2 to 5 more cells to supply constants (`spi_to_can`: 58 of 64). For the last two designs the speed includes the paths to the memory and back.
+Speeds are for the 6-column fabric. The counts are nextpnr's; the bitstream uses 2 to 5 more cells to supply constants (`spi_to_can`: 58 of 64). The speed is that of the slowest path a design uses, rounded down: inside the fabric, to and from the memory or the recorder if it uses them, and leaving the reset (`fabric_sta.tcl` and `pad_sta.tcl`).
 
-**The reset of `spi_to_uart` is slower than its speed here:** two registers may leave it 0.4 ns late at 50 MHz in the slow corner (12.7 of 20 ns at 1.2 V and 25 C). That is harmless: they belong to
+**The reset of `spi_to_uart` is the exception, slower than its speed here:** two registers may leave it 0.4 ns late at 50 MHz in the slow corner (12.7 of 20 ns at 1.2 V and 25 C). That is harmless: they belong to
 `step` and `low`, the only registers in its logic cells. Both reset to 0 and stay 0 until the SPI PIO has its first byte, about 70 clocks later, so leaving the reset a clock late changes nothing. `pad_sta.tcl` still reports
 it. Every other design leaves the reset within 18.7 ns.
 
@@ -226,7 +226,7 @@ A reset keeps the old configuration in the fabric's latches, so a second design 
 
 #### Clock and pads
 
-Run the chip at **50 MHz** (ADR 0042): `tt.clock_project_PWM(50_000_000)` on the demo board, an exact half of a 100 MHz system clock. Do not use 60 MHz: six of the designs do not meet it in the slow corner.
+Run the chip at **50 MHz** (ADR 0042): `tt.clock_project_PWM(50_000_000)` on the demo board, an exact half of a 100 MHz system clock. Do not use 60 MHz: nine of the eleven designs do not meet it in the slow corner.
 
 The competition's FAQ estimates 10 ns for the round trip through mux and pads. `tt_tb.v` can add such a delay (`PAD_NS`, and `PAD_NS_HIGH` for pins 4 to 7). On RTL, output to input:
 

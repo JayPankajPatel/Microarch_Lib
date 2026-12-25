@@ -21,15 +21,15 @@ An FPGA whose fabric has programmable I/O engines (PIOs) as hard blocks, next to
 
 | Design | Protocols | Logic cells of 64 | Slow-corner limit |
 |---|---|---|---|
-| `spi_to_can` | SPI memory to CAN 2.0A at 500 kbit/s, transmit only, with arbitration and ACK | 55 (+ 3) | 61 MHz |
-| `three_protocols` | UART (both directions), SPI and I2C, all at the same time | 52 (+ 2) | 57 MHz |
-| `uart_to_spi`, `spi_to_uart` | UART, SPI mode 0 | 7, 14 (+ 4, + 4) | 58, 53 MHz |
-| `uart_to_i2c`, `i2c_to_uart` | UART, I2C with clock stretching and repeated START | 16, 16 (+ 4, + 5) | 62, 56 MHz |
-| `i2c_to_spi` | I2C, SPI mode 0 | 27 (+ 5) | 61 MHz |
-| `uart_listener` | listens to a UART line and records up to 510 bytes of it | 0 (+ 2) | 109 MHz |
+| `spi_to_can` | SPI memory to CAN 2.0A at 500 kbit/s, transmit only, with arbitration and ACK | 55 (+ 3) | 58 MHz |
+| `three_protocols` | UART (both directions), SPI and I2C, all at the same time | 52 (+ 2) | 56 MHz |
+| `uart_to_spi`, `spi_to_uart` | UART, SPI mode 0 | 7, 14 (+ 4, + 4) | 57, 53 MHz |
+| `uart_to_i2c`, `i2c_to_uart` | UART, I2C with clock stretching and repeated START | 16, 16 (+ 4, + 5) | 59, 53 MHz |
+| `i2c_to_spi` | I2C, SPI mode 0 | 27 (+ 5) | 58 MHz |
+| `uart_listener` | listens to a UART line and records up to 510 bytes of it | 0 (+ 2) | 82 MHz |
 | `spi_fault` | corrupts one chosen bit of a passing SPI write | 24 (+ 2) | 61 MHz |
-| `uart_memo` | keeps what a UART line says in the chip's memory and says it again on request | 19 (+ 2) | 53 MHz |
-| `can_from_sram` | CAN 2.0A as above, without a memory chip: a UART character sends one of eight frames in the chip's memory | 55 (+ 3) | 54 MHz |
+| `uart_memo` | keeps what a UART line says in the chip's memory and says it again on request | 19 (+ 2) | 52 MHz |
+| `can_from_sram` | CAN 2.0A as above, without a memory chip: a UART character sends one of eight frames in the chip's memory | 55 (+ 3) | 53 MHz |
 
 SPI modes 1 to 3 have PIO programs too. They are tested on the PIO itself, not in a design on the fabric. The designs run at 50 MHz ([one note on the reset of `spi_to_uart`](integration/fabulous_2_3/README.md#bridges-spi-and-i2c-on-the-fabric)); CAN reaches 1 Mbit/s at 40 MHz with another bitstream. "+" are cells that only supply constants.
 
