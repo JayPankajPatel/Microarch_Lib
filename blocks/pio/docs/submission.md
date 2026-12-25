@@ -8,7 +8,7 @@ Entry for Jane Street's Protocol Emulator ASIC competition: IHP CMOS5L, Tiny Tap
 
 The fabric and the memories are drawn to scale. The boxes of the loader and the recorder only show roughly where they are: they are ordinary standard cells, spread around the fabric.
 
-An FPGA whose fabric has programmable I/O engines (PIOs) as hard blocks, next to lookup tables. To our knowledge no other FPGA fabric does.
+An FPGA whose fabric has programmable I/O engines (PIOs) as hard blocks, next to lookup tables. The [RP2040's PIO](https://magazine.raspberrypi.com/articles/what-is-programmable-i-o-on-raspberry-pi-pico) runs I/O programs beside a processor, and [PSoC's UDBs](https://infineon.com/cms/cn/design-support/tools/sdk/psoc-software/psoc-4-components/psoc-creator-universal-digital-block-udb-editor-guide) pair small PLDs with an 8-bit datapath; here the I/O sequencer is itself a tile of the FPGA, and one bitstream holds its program, the logic around it and the wires between them.
 
 - **64 logic cells:** a 4-input lookup table and a flip-flop each.
 - **2 PIOs:** each runs its own program of up to 16 instructions, held in the bitstream, on 4 pins.
@@ -21,9 +21,9 @@ An FPGA whose fabric has programmable I/O engines (PIOs) as hard blocks, next to
 
 | Design | Protocols | Logic cells of 64 | Slow-corner limit |
 |---|---|---|---|
-| `spi_to_can` | SPI memory to CAN 2.0A at 500 kbit/s, transmit only, with arbitration and ACK | 58 | 61 MHz |
-| `three_protocols` | UART (both directions), SPI and I2C, all at the same time | 54 | 57 MHz |
-| `uart_to_spi`, `spi_to_uart` | UART, SPI mode 0 | 7, 14 (+ 4) | 58, 53 MHz |
+| `spi_to_can` | SPI memory to CAN 2.0A at 500 kbit/s, transmit only, with arbitration and ACK | 55 (+ 3) | 61 MHz |
+| `three_protocols` | UART (both directions), SPI and I2C, all at the same time | 52 (+ 2) | 57 MHz |
+| `uart_to_spi`, `spi_to_uart` | UART, SPI mode 0 | 7, 14 (+ 4, + 4) | 58, 53 MHz |
 | `uart_to_i2c`, `i2c_to_uart` | UART, I2C with clock stretching and repeated START | 16, 16 (+ 4, + 5) | 62, 56 MHz |
 | `i2c_to_spi` | I2C, SPI mode 0 | 27 (+ 5) | 61 MHz |
 | `uart_listener` | listens to a UART line and records up to 510 bytes of it | 0 (+ 2) | 109 MHz |
@@ -69,13 +69,22 @@ All I/O is 3.3 V on the demo board. Until a bitstream is complete, only the load
 
 ## Loading a bitstream from the RP2350
 
+On the host, make the bytes to send. A design's `.hex` is padded with zeros to 16 KiB, and the settings for the memory belong in its last real word; `chip_load.py` in `blocks/pio/sw` takes care of both:
+
+```
+chip_load.py uart_to_spi.hex out.bin                                 # record the pins
+chip_load.py can_from_sram.hex out.bin --memory                      # the memory belongs to the design
+chip_load.py uart_listener.hex out.bin --replay                      # play the memory on the pins
+chip_load.py can_from_sram.hex out.bin --memory --from old.hex       # while old.hex is loaded
+```
+
 1. Start the clock: 50 MHz, `tt.clock_project_PWM(50_000_000)` in Tiny Tapeout's MicroPython.
 2. Hold `rst_n` low for at least one clock edge, with `CS_n` high.
 3. Release `rst_n`, wait at least 3 clocks (60 ns), then pull `CS_n` low. The reset passes two flip-flops, so the loader starts 2 clocks late. MicroPython is slow enough by itself.
-4. Send the `.hex` file's bytes in order: SPI mode 0, most significant bit first, at most 12.5 MHz. The first design takes 366 words, about 1 ms.
+4. Send all bytes of `out.bin` in order, and nothing after them: SPI mode 0, most significant bit first, at most 12.5 MHz. 1,464 bytes, about 1 ms.
 5. `uo_out[0]` goes high after the header. After the last word the design starts: the chip holds its reset for 16 clocks, then `ui_in[0]` controls it. Keep that high.
-6. To change to another design, make a swap file first: `safe_reload.py <spec> <old>.hex <new>.hex <swap>.hex` (ADR 0041). Then start again at step 2.
-7. Optional for the first load after power-up: a swap file with old = new. The fabric's latches start with unknown values, which can form an oscillating loop inside; this file ends that partway instead of at the last word. No pin is driven either way.
+6. To change to another design, make its bytes with `--from` and the design that is loaded now (ADR 0041; 4,056 bytes). Then start again at step 2.
+7. Optional for the first load after power-up: `--from` with the new design itself. The fabric's latches start with unknown values, which can form an oscillating loop inside; this file ends that partway instead of at the last word. No pin is driven either way.
 
 **A reset aborts traffic** (ADR 0046). At the first clock edge that sees `rst_n` low, the chip starts to release its PIO pins. A change due at the same edge can still reach a pin briefly, also a pull-low on an open-drain line that was released. That last pulse has no guaranteed width.
 
@@ -88,12 +97,14 @@ All I/O is 3.3 V on the demo board. Until a bitstream is complete, only the load
 
 ### The memory
 
-- **Read it:** pull `rst_n` low, send the word `FAB0FABD` and keep clocking `SCK`. `uo_out[1]` sends all 4,096 bits, after any of the three uses. `snapshot.py` decodes a recording.
-- **Fill it:** after the reset and before the bitstream, send `FAB0FABE` and 512 bytes, then raise `CS_n`.
-- **Choose its use** in the bitstream's last word: bits 10 and 9 are the mode, 18 to 11 its options, 8 to 0 the recorder's settings and the trigger. `settings()`, `replay_settings()` and `memory_settings()` in `snapshot.py` make them. All 0 records without a trigger. Details: [ADR 0043](../../../docs/adr/0043-one-memory-three-uses.md).
-- **Record, change, replay:** record with any design, read the memory, and let `blocks/pio/sw/bus_trace.py` invert one bit (`flip`, with `--select` for the chip select) or move one edge (`move`). Fill the memory with its output and load a bitstream with `replay_settings()`. In simulation an SPI target then reads one bit differently, and a UART receiver shows by how much an edge may move (`test_perturb.py`).
+Keep the clock running. Before reading or filling, hold `rst_n` low for at least one rising clock edge with `CS_n` high, release it and wait at least 3 clocks. While `rst_n` is low the loader hears nothing.
+
+- **Read it:** pull `CS_n` low and send `FAB0FABD`, SPI mode 0, first bit first. Keep `CS_n` low for another 4,096 `SCK` cycles and take `uo_out[1]` at each rising edge. Then raise `CS_n`. This works after any of the three uses. `snapshot.py` decodes a recording.
+- **Fill it:** pull `CS_n` low, send `FAB0FABE` and 512 bytes, then raise `CS_n`. The bitstream follows, with no reset between.
+- **Choose its use** with `chip_load.py`, which puts it in the bitstream's end word, the first address word with bit 20 set (word 366 of a plain load): bits 10 and 9 are the mode, 18 to 11 its options, 8 to 0 the recorder's settings and the trigger. `settings()`, `replay_settings()` and `memory_settings()` in `snapshot.py` make them. All 0 records without a trigger. Details: [ADR 0043](../../../docs/adr/0043-one-memory-three-uses.md).
+- **Record, change, replay:** record with any design, read the memory, and let `blocks/pio/sw/bus_trace.py` invert one bit (`flip`; with `--select` for the chip select, bits count from the first one of that device) or move one edge (`move`). Fill the memory with its output and load a bitstream with `chip_load.py --replay`. In simulation an SPI target then reads one bit differently, and a UART receiver shows by how much an edge may move (`test_perturb.py`).
 - **Look at a recording:** `bus_trace.py vcd` writes a file for sigrok or PulseView. [Samples](traces/README.md), and what sigrok reads in them.
-- **CAN frames:** `can_image()` in `blocks/pio/sw/can_slots.py`, then `can_from_sram` with `memory_settings()`.
+- **CAN frames:** `can_image()` in `blocks/pio/sw/can_slots.py`, then `can_from_sram` with `chip_load.py --memory`.
 
 ## Verification
 
@@ -107,9 +118,9 @@ All I/O is 3.3 V on the demo board. Until a bitstream is complete, only the load
 | Recorder | proven: order, freeze, one entry per change | proven, 26 of 26 |
 | Replay, and memory for a design | proven: every entry, wait and address | proven, 23 of 23 and 21 of 21 |
 | PIO UART | proven against OpenTitan's receiver and transmitter, any data, any gap | proven, 20 of 20 |
-| Whole chip, RTL | 47 tests, each alone, 3 random seeds: bitstreams loaded through the pins; UART, SPI, I2C and CAN partners from published packages | 141 of 141 |
-| Whole chip, after layout | the same tests and seeds on the netlist, zero delay, unknown start values | 141 of 141 |
-| Pads | the same tests on RTL with 10 ns from output to input, 1 seed | 47 of 47 |
+| Whole chip, RTL | 49 tests, each alone, 3 random seeds: bitstreams loaded through the pins; UART, SPI, I2C and CAN partners from published packages | 147 of 147 |
+| Whole chip, after layout | the same tests and seeds on the netlist, zero delay, unknown start values | 147 of 147 |
+| Pads | the same tests on RTL with 10 ns from output to input, 1 seed | 49 of 49 |
 | Swapping designs | all 121 pairs of our eleven designs, with the safe order; and a proof that the fabric cannot invert a signal while its tables are off | 121 of 121, proven |
 | Layout | Tiny Tapeout's build and precheck, run locally and on GitHub with the same layout as result; power traced in the GDS, supply drop, current density | clean, 10 of 10, 10.7 mV, at most 87% of the limit |
 

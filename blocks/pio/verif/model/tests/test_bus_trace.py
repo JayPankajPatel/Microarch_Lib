@@ -96,6 +96,32 @@ def test_flip_bit_stays_in_its_burst() -> None:
         assert spi_read(flipped, MOSI) == want.to_bytes(2, "big")
 
 
+def test_flip_bit_counts_the_selected_clocks_only() -> None:
+    """Clocks for another device come before, between and after the two bursts."""
+    other = [
+        (4, v) for _ in range(8) for v in (CS_N | SCK, CS_N)
+    ]  # CS_n stays high, so not for us
+    one, two = spi_burst(b"\x00")[1:], spi_burst(b"\x00")[1:]
+    changes = [(0, CS_N), *other, *one, *other, *two, *other]
+
+    def selected(trace: list[tuple[int, int]]) -> list[int]:
+        return [
+            int(bool(b & MOSI))
+            for (_, a), (_, b) in pairwise(trace)
+            if b & SCK and not a & SCK and not b & CS_N
+        ]
+
+    for n in range(16):
+        flipped = bus_trace.flip_bit(changes, clock=0, data=1, n=n, select=3)
+        assert selected(flipped) == [int(i == n) for i in range(16)]
+        assert not any(v & MOSI for _, v in flipped if v & CS_N)
+    with pytest.raises(ValueError, match="16 bits"):
+        bus_trace.flip_bit(changes, clock=0, data=1, n=16, select=3)
+    # Without a chip select every clock counts.
+    with pytest.raises(ValueError, match="40 bits"):
+        bus_trace.flip_bit(changes, clock=0, data=1, n=40)
+
+
 def test_flip_bit_in_a_mixed_recording() -> None:
     """The start of docs/traces/spi_and_i2c.vcd. SCL (pin 1) falls just after SCK (pin 4)."""
     changes = [(0, 0x23), (4, 0x33), (4, 0x03), (1, 0x01), (3, 0x11), (4, 0x01)]

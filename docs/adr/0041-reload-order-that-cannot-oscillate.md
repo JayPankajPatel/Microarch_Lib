@@ -61,3 +61,5 @@ an old value until step 7; it does not oscillate.
 
 - `blocks/pio/docs/integration/fabulous_2_3/tt_top/safe_reload.py`, `signoff/no_inversion.py`
 - `blocks/pio/verif/model/tests/test_safe_reload.py`
+
+Since 2026-12-24 the script is `blocks/pio/sw/safe_reload.py`, used through `chip_load.py --from`. The masks it needs are in `cell_masks.json`, so a FABulous build is not.

@@ -3,15 +3,17 @@
 from __future__ import annotations
 
 import random
-import sys
-from pathlib import Path
 
 import pytest
-
-TT_TOP = Path(__file__).parents[3] / "docs/integration/fabulous_2_3/tt_top"
-sys.path.insert(0, str(TT_TOP))
-
-from safe_reload import END, HEADER, cell_bits, split, swap
+from safe_reload import (
+    END,
+    HEADER,
+    load_masks,
+    masks_of,
+    save_masks,
+    split,
+    swap,
+)
 
 ROWS, COLUMNS, NUMBERS = 2, 3, 4
 
@@ -46,13 +48,13 @@ def make_design(rng: random.Random) -> list[int]:
 def test_no_half_loaded_table_is_ever_seen(seed: int) -> None:
     rng = random.Random(seed)
     spec, old, new = make_spec(rng), make_design(rng), make_design(rng)
-    words = swap(spec, old, new)
+    masks = masks_of(spec, ROWS)
+    words = swap(masks, old, new)
     _, latches, _ = split(old, ROWS)
     _, old_frames, _ = split(old, ROWS)
     _, new_frames, _ = split(new, ROWS)
     everything = {f: [0xFFFFFFFF] * ROWS for f in latches}
-    tables = cell_bits(spec, ROWS, r"INIT(\[\d+\])?")
-    ffs = cell_bits(spec, ROWS, "FF")
+    tables, ffs = masks
     routing = {
         f: [
             w & ~t & ~o
@@ -116,5 +118,11 @@ def test_no_half_loaded_table_is_ever_seen(seed: int) -> None:
 def test_every_frame_of_the_new_design_is_written() -> None:
     rng = random.Random(9)
     spec, new = make_spec(rng), make_design(rng)
-    _, frames, _ = split(swap(spec, new, new), ROWS)
+    _, frames, _ = split(swap(masks_of(spec, ROWS), new, new), ROWS)
     assert frames == split(new, ROWS)[1]
+
+
+def test_masks_survive_the_file(tmp_path) -> None:
+    masks = masks_of(make_spec(random.Random(3)), ROWS)
+    save_masks(masks, tmp_path / "masks.json")
+    assert load_masks(tmp_path / "masks.json") == masks

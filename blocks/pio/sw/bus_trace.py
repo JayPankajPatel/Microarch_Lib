@@ -52,14 +52,19 @@ def flip_bit(
     """Invert one bit of a clocked bus: the data pin from the clock's falling edge before the n-th
     rising edge to the next falling one. That is a bit of SPI mode 0. Counts from 0.
 
-    ``select`` is the chip select, active low: outside a burst nothing changes. Without it, the first
-    bit of a burst also covers the idle time before. Other wires do not matter."""
+    ``select`` is the chip select, active low: only clocks while it is low count, and outside a burst
+    nothing changes. Without it every clock counts, and the first bit of a burst also covers the idle
+    time before. Other wires do not matter."""
     levels = [v for _, v in changes]
-    rising = [i + 1 for i, (a, b) in enumerate(pairwise(levels)) if b & ~a & 1 << clock]
+    off = 0 if select is None else 1 << select
+    rising = [
+        i + 1
+        for i, (a, b) in enumerate(pairwise(levels))
+        if b & ~a & 1 << clock and not b & off
+    ]
     if n >= len(rising):
         raise ValueError(f"the trace has {len(rising)} bits, no bit {n}")
     first = rising[n]
-    off = 0 if select is None else 1 << select
     while first > 0 and not levels[first - 1] & (1 << clock | off):
         first -= 1
     last = rising[n]
@@ -124,7 +129,9 @@ def main(argv: Sequence[str] | None = None) -> None:
     for name in ("--clock", "--data", "--bit"):
         flip.add_argument(name, type=int, required=True)
     flip.add_argument(
-        "--select", type=int, help="chip select, active low: change nothing outside"
+        "--select",
+        type=int,
+        help="chip select, active low: count and change bits only while it is low",
     )
     for name in ("--pin", "--edge", "--by"):
         move.add_argument(name, type=int, required=True)

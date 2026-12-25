@@ -1,7 +1,12 @@
 #!/usr/bin/env python3
 """Bitstream that swaps one loaded design for another without oscillating on the way.
 
-usage: safe_reload.py <bitStreamSpec.bin> <old>.hex <new>.hex <out>.hex
+chip_load.py --from uses this. Run by itself, it writes the masks for another fabric:
+
+    safe_reload.py <project>/.FABulous/bitStreamSpec.bin cell_masks.json
+
+cell_masks.json holds the ones of the chip's fabric: which bits of which frame are lookup tables, and which
+choose a cell's output.
 
 Loading over another design passes through a mix of old and new, which can close a loop that
 oscillates. Two things are needed for that: a loop, and an odd number of inversions in it. In
@@ -23,6 +28,7 @@ latches; use the output for old = new then: steps 4 to 7 still help.
 
 from __future__ import annotations
 
+import json
 import pickle
 import re
 import sys
@@ -31,6 +37,8 @@ from pathlib import Path
 HEADER, END = 0xFAB0FAB1, 1 << 20
 Frame = tuple[int, int]  # column, frame number
 Frames = dict[Frame, list[int]]  # one word per row, last row first
+Masks = tuple[Frames, Frames]  # lookup tables, output from the flip-flop
+MASKS = Path(__file__).with_name("cell_masks.json")
 
 
 def read_words(path: Path) -> list[int]:
@@ -67,6 +75,32 @@ def cell_bits(spec: dict, rows: int, pattern: str) -> Frames:
     return masks
 
 
+def masks_of(spec: dict, rows: int = 2) -> Masks:
+    return cell_bits(spec, rows, r"INIT(\[\d+\])?"), cell_bits(spec, rows, "FF")
+
+
+def save_masks(masks: Masks, path: Path) -> None:
+    """Frames by "column.number", a hex word per row."""
+    text = {
+        name: {f"{c}.{n}": [f"{w:08x}" for w in ws] for (c, n), ws in frames.items()}
+        for name, frames in zip(("tables", "from_ff"), masks, strict=True)
+    }
+    path.write_text(json.dumps(text, indent=1) + "\n")
+
+
+def load_masks(path: Path = MASKS) -> Masks:
+    text = json.loads(path.read_text())
+
+    def frames(name: str) -> Frames:
+        out: Frames = {}
+        for key, words in text[name].items():
+            column, number = key.split(".")
+            out[int(column), int(number)] = [int(w, 16) for w in words]
+        return out
+
+    return frames("tables"), frames("from_ff")
+
+
 def change(
     frames: Frames, *, clear: Frames | None = None, put: Frames | None = None
 ) -> Frames:
@@ -79,9 +113,9 @@ def change(
     return out
 
 
-def swap(spec: dict, old: list[int], new: list[int], rows: int = 2) -> list[int]:
-    tables = cell_bits(spec, rows, r"INIT(\[\d+\])?")
-    from_ff = cell_bits(spec, rows, "FF")
+def swap(masks: Masks, old: list[int], new: list[int]) -> list[int]:
+    tables, from_ff = masks
+    rows = len(next(iter(tables.values())))
     head, new_frames, end = split(new, rows)
     _, old_frames, _ = split(old, rows)
     steps = [
@@ -101,9 +135,6 @@ def swap(spec: dict, old: list[int], new: list[int], rows: int = 2) -> list[int]
 
 
 if __name__ == "__main__":
-    spec_path, old_path, new_path, out_path = map(Path, sys.argv[1:])
+    spec_path, out_path = map(Path, sys.argv[1:])
     # The specification is a pickle: use only the one from your own FABulous project.
-    result = swap(
-        pickle.loads(spec_path.read_bytes()), read_words(old_path), read_words(new_path)
-    )
-    out_path.write_text("".join(f"{w:08x}\n" for w in result))
+    save_masks(masks_of(pickle.loads(spec_path.read_bytes())), out_path)
