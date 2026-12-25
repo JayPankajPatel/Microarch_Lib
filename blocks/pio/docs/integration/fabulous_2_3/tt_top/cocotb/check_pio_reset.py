@@ -3,6 +3,9 @@
 A PIO's registers have no start value, so one that is never reset can drive its pins as soon as the chip is
 loaded. Not one of the chip tests: run it on every new bitstream, on RTL.
 
+Every register starts unknown in Icarus, which stands for all start values: a reset that depends on one is
+unknown too, and counts as missing.
+
     DESIGN=spi_fault make BUILD=... COCOTB_TEST_MODULES=check_pio_reset
 """
 
@@ -12,7 +15,6 @@ import os
 from typing import Any
 
 import cocotb
-from cocotb.handle import Force, Release
 from cocotb.triggers import FallingEdge
 from test_chip import ChipTB
 
@@ -26,11 +28,7 @@ async def pad_0_resets_both_pios(dut: Any) -> None:
     tb = ChipTB(dut)
     await tb.begin()
     pios = [getattr(dut.chip.fabric, name).Inst_pio_bel for name in PIOS]
-    for pio in pios:  # as after a power-up with every pin on
-        pio.BEL.r.value = Force((1 << len(pio.BEL.r)) - 1)
     await tb.load(design)
-    for pio in pios:
-        pio.BEL.r.value = Release()
     await tb.clocks(4)
     assert int(dut.chip.done.value), "coverage: not loaded"
     awake = {

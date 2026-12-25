@@ -33,7 +33,7 @@ designs=(uart_to_spi spi_to_uart uart_to_i2c i2c_to_uart)
 read -ra seeds <<<"${SEEDS:-17 34 6 43 8 13 30 1 20 18 51}"
 
 for k in "${!designs[@]}"; do
-  d=${designs[k]} seed=${seeds[k]}
+  d=${designs[k]} seed=${seeds[k]:-1}
   sed -i "s/\"X2Y/\"${col}Y/" "$d.v"
   # These two leave a PIO unused and stay as they were submitted: ../tt_top/cocotb/check_pio_reset.py shows
   # that pad 0 resets it all the same. For every other design gen_top.py takes care of that (ADR 0047).
@@ -51,9 +51,9 @@ for k in "${!designs[@]}"; do
   FAB_ROOT=$proj make DESIGN=$d "CUSTOM_PRIMS=$prims" run_yosys >"$d.yosys.log" 2>&1
   FAB_ROOT=$proj nextpnr-generic --uarch fabulous --json "$d.json" -o fasm="$d.fasm" --freq 60 --seed "$seed" --timing-allow-fail \
     --report "$d.report.json" -l "$d.npnr.log" -q
-  IFS=:/ read -r _ used all < <(grep -m1 -oE 'pio_bel: *[0-9]+/ *[0-9]+' "$d.npnr.log" | tr -d ' ')
-  if [ -z "$idle" ] && [ "$used" != "$all" ]; then
-    echo "$d: a PIO has no reset (ADR 0047)" >&2
+  IFS=:/ read -r _ used all < <(grep -m1 -oE 'pio_bel: *[0-9]+/ *[0-9]+' "$d.npnr.log" | tr -d ' ') || true
+  if [ -z "$idle" ] && [ "${used:-no report}" != "$all" ]; then
+    echo "$d: a PIO is unused, so nothing resets it (ADR 0047)" >&2
     exit 1
   fi
   bit_gen -genBitstream "$d.fasm" "$proj/.FABulous/bitStreamSpec.bin" "$d.bin" >"$d.bitgen.log" 2>&1
@@ -78,4 +78,4 @@ if [ "$pads" -ge 8 ]; then
   vvp tb.vvp +mode=4 +addr=51 +n=4 +bitstream_hex=i2c_to_spi.hex
 fi
 } | tee sim.log
-[ "$(grep -c ': PASS$' sim.log)" = $((${#designs[@]} == 11 ? 10 : 7)) ] || { echo "FAILED" >&2; exit 1; }
+[ "$(grep -c ': PASS$' sim.log)" = $((pads >= 8 ? 10 : 7)) ] || { echo "FAILED" >&2; exit 1; }

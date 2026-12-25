@@ -42,8 +42,10 @@ Chosen: **option 1**. `bridges/gen_top.py`, which writes the wrapper of every de
 
 2026-12-25:
 
-- `cocotb/check_pio_reset.py` starts with every register of both PIOs at 1, loads a bitstream on the chip's RTL and tries all 128 levels of the other seven
+- `cocotb/check_pio_reset.py` starts with every register unknown, loads a bitstream on the chip's RTL and tries all 128 levels of the other seven
   pads with pad 0 low. The provoking design fails with 64 cases. Built with the new wrapper, it passes with 8 of 8 placement seeds.
+- The check's first version started both PIOs with all registers at 1. It passed a PIO whose reset is its own `rx_tlast`, which is low in that state
+  but high with one beat left: from there the PIO is never reset and drives its four pins. Unknown start values catch it, with 4 of 4 seeds.
 - All eleven designs pass as submitted.
 - On the netlist after layout, with unknown start values and nothing forced, the provoking design leaves `uio_oe` at `XXXX0000` after loading. With the new
   wrapper it is `00000000`.
