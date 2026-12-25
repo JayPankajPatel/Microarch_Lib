@@ -24,7 +24,7 @@ $ sigrok-cli -I vcd:downsample=20 -i spi_one_bit_changed.vcd -P spi:clk=SCK:mosi
 `spi_recorded.bin` is the memory itself, as `FAB0FABD` reads it. This makes the memory content that inverts its last byte's first bit (bit 40, counted from 0):
 
 ```
-bus_trace.py flip spi_recorded.bin image.bin --clock 0 --data 1 --bit 40 --pins 0 1 3
+bus_trace.py flip spi_recorded.bin image.bin --clock 0 --data 1 --select 3 --bit 40 --pins 0 1 3
 ```
 
 sigrok warns that few edges come per second of simulated time. That is right and harmless.

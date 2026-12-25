@@ -5,7 +5,7 @@ of the 8 pins). ``snapshot.replay_image`` turns a trace, changed or not, into me
 replay. Waits up to 31 clocks are exact in a recording, longer ones are short by up to 1/17.
 
     bus_trace.py vcd dump.bin spi.vcd --names SCK MOSI MISO CS_n
-    bus_trace.py flip dump.bin image.bin --clock 0 --data 1 --bit 12 --pins 0 1 3
+    bus_trace.py flip dump.bin image.bin --clock 0 --data 1 --select 3 --bit 12 --pins 0 1 3
     bus_trace.py move dump.bin image.bin --pin 0 --edge 5 --by -3 --pins 0
 
 dump.bin is what FAB0FABD reads, image.bin is for FAB0FABE. PulseView and sigrok-cli open the VCD.
@@ -46,20 +46,24 @@ def vcd(changes: Trace, names: Sequence[str | None], clock_ns: int = 20) -> str:
     return "\n".join(lines) + "\n"
 
 
-def flip_bit(changes: Trace, *, clock: int, data: int, n: int) -> Trace:
+def flip_bit(
+    changes: Trace, *, clock: int, data: int, n: int, select: int | None = None
+) -> Trace:
     """Invert one bit of a clocked bus: the data pin from the clock's falling edge before the n-th
-    rising edge to the next falling one. That is a bit of SPI mode 0. Counts from 0."""
+    rising edge to the next falling one. That is a bit of SPI mode 0. Counts from 0.
+
+    ``select`` is the chip select, active low: outside a burst nothing changes. Without it, the first
+    bit of a burst also covers the idle time before. Other wires do not matter."""
     levels = [v for _, v in changes]
     rising = [i + 1 for i, (a, b) in enumerate(pairwise(levels)) if b & ~a & 1 << clock]
     if n >= len(rising):
         raise ValueError(f"the trace has {len(rising)} bits, no bit {n}")
     first = rising[n]
-    while first > 0 and not levels[first - 1] & 1 << clock:
+    off = 0 if select is None else 1 << select
+    while first > 0 and not levels[first - 1] & (1 << clock | off):
         first -= 1
-        if (levels[first] ^ levels[first - 1]) & ~(1 << data) and first < rising[n]:
-            break  # another wire moved, such as chip select: the bit starts there at the earliest
     last = rising[n]
-    while last < len(levels) and levels[last] & 1 << clock:
+    while last < len(levels) and levels[last] & 1 << clock and not levels[last] & off:
         last += 1
     return [
         (wait, v ^ (1 << data if first <= i < last else 0))
@@ -119,6 +123,9 @@ def main(argv: Sequence[str] | None = None) -> None:
         )
     for name in ("--clock", "--data", "--bit"):
         flip.add_argument(name, type=int, required=True)
+    flip.add_argument(
+        "--select", type=int, help="chip select, active low: change nothing outside"
+    )
     for name in ("--pin", "--edge", "--by"):
         move.add_argument(name, type=int, required=True)
     args = top.parse_args(argv)
@@ -129,7 +136,9 @@ def main(argv: Sequence[str] | None = None) -> None:
         args.out.write_text(vcd(changes, names, args.clock_ns))
         return
     if args.command == "flip":
-        changes = flip_bit(changes, clock=args.clock, data=args.data, n=args.bit)
+        changes = flip_bit(
+            changes, clock=args.clock, data=args.data, n=args.bit, select=args.select
+        )
     else:
         changes = move_edge(changes, pin=args.pin, n=args.edge, by=args.by)
     args.out.write_bytes(

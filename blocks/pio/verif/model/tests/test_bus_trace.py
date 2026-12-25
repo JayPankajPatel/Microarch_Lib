@@ -54,6 +54,55 @@ def test_flip_bit_changes_that_bit_only() -> None:
         bus_trace.flip_bit(changes, clock=0, data=1, n=24)
 
 
+def beside(changes: list[tuple[int, int]], pin: int) -> list[tuple[int, int]]:
+    """The same with another wire that toggles at random times."""
+    now, levels = 0, {}
+    for wait, v in changes:
+        now += wait
+        levels[now] = v
+    toggles = {random.randrange(1, now) for _ in range(now // 3)}
+    out, before, last, other = [], 0, 0, 0
+    for t in sorted(levels.keys() | toggles):
+        last = levels.get(t, last)
+        other ^= (t in toggles) << pin
+        out.append((t - before, last | other))
+        before = t
+    return out
+
+
+def test_flip_bit_ignores_other_wires() -> None:
+    """Whatever another bus does, the new bit lasts from one falling edge of the clock to the next."""
+    alone = [*spi_burst(random.randbytes(1)), *spi_burst(random.randbytes(1))[1:]]
+    for n in range(16):
+        # The bit's levels in every clock, with and without the other bus.
+        shown = []
+        for changes in (alone, beside(alone, pin=5)):
+            flipped = bus_trace.flip_bit(changes, clock=0, data=1, n=n, select=3)
+            assert [w for w, _ in flipped] == [w for w, _ in changes]
+            assert all(
+                (a ^ b) & ~MOSI == 0
+                for (_, a), (_, b) in zip(changes, flipped, strict=True)
+            )
+            shown.append([at(flipped, pin) for pin in (0, 1, 3)])
+        assert shown[0] == shown[1]
+
+
+def test_flip_bit_stays_in_its_burst() -> None:
+    changes = [*spi_burst(b"\x00"), *spi_burst(b"\x00")[1:]]
+    for n in range(16):
+        flipped = bus_trace.flip_bit(changes, clock=0, data=1, n=n, select=3)
+        assert not any(v & MOSI for _, v in flipped if v & CS_N)
+        want = 1 << (15 - n)
+        assert spi_read(flipped, MOSI) == want.to_bytes(2, "big")
+
+
+def test_flip_bit_in_a_mixed_recording() -> None:
+    """The start of docs/traces/spi_and_i2c.vcd. SCL (pin 1) falls just after SCK (pin 4)."""
+    changes = [(0, 0x23), (4, 0x33), (4, 0x03), (1, 0x01), (3, 0x11), (4, 0x01)]
+    flipped = bus_trace.flip_bit(changes, clock=4, data=5, n=1, select=7)
+    assert [v for _, v in flipped] == [0x23, 0x33, 0x23, 0x21, 0x31, 0x01]
+
+
 def at(changes: list[tuple[int, int]], pin: int) -> list[int]:
     """The times at which a pin changes."""
     now, out = 0, []

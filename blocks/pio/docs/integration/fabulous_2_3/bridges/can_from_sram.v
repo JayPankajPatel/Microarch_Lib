@@ -4,13 +4,13 @@
 // memory given to the design (memory_settings() in blocks/pio/sw/snapshot.py, ADR 0043) after filling it
 // (can_image() in blocks/pio/sw/can_slots.py).
 //
-// The character "0" to "7" sends that frame, again and again until some node acknowledges it. One more
-// character may follow while the first waits.
+// The character "0" to "7" sends that frame, again and again until some node acknowledges it. The next
+// one may be sent whenever RTS_n is low: one waits in the PIO while the first one's frame is on the bus.
 //
 // The transmitter is that of spi_to_can.v, where the second PIO reads the frame from an SPI memory. Here
-// it is free for the UART, and three of its pins are not used.
+// it is free for the UART, and two of its pins are not used.
 //
-// X2Y1: TXD, RXD of a CAN transceiver. X2Y2 pin 0: UART in, 8N1.
+// X2Y1: TXD, RXD of a CAN transceiver. X2Y2 pin 0: UART in, 8N1; pin 1: RTS_n, for the host's CTS.
 // Not done: error frames, extended IDs, hard synchronization to another node's SOF.
 module can_from_sram #(
     parameter [11:0] CAN_DIV = 12'd4,   // f_clk/(20*bitrate) - 1: 500 kbit/s at 50 MHz
@@ -119,7 +119,7 @@ module can_from_sram #(
     );
     // The low half of the character stays here until its frame was acknowledged, so it needs no
     // registers. The high half is dropped.
-    pio_unit #(.LOC("X2Y2.A"), .PROG(`UART_RX_PROG), .DIV(UART_DIV), .MAP(`UART_RX_MAP)) u_uart (
+    pio_unit #(.LOC("X2Y2.A"), .PROG(`UART_RX_RTS_PROG), .DIV(UART_DIV), .MAP(`UART_RX_RTS_MAP)) u_uart (
         .clk(clk), .rst_n(rst_n), .en(1'b1), .tx_tdata(11'd0), .tx_tvalid(1'b0), .tx_tready(),
         .rx_tdata(char), .rx_tvalid(waiting), .rx_tlast(char_last),
         .rx_tready(char_last || (c_sample && ack_slot && !level))

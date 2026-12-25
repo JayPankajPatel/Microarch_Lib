@@ -26,6 +26,7 @@ def load(name: str, div: int = 0) -> PioModel:
     [
         "uart_tx",
         "uart_rx",
+        "uart_rx_rts",
         "spi_mode0",
         "spi_mode1",
         "spi_mode2",
@@ -61,6 +62,53 @@ def test_uart_rx_receives_8n1_frames(div: int) -> None:
     h = Harness(load("uart_rx", div), UartSource(0, data, cpb))
     h.run(cpb * 13 * len(data) + 100)
     assert h.rx == data
+
+
+class RtsSource:
+    """A host with a UART and hardware flow control: a character starts only while RTS_n (pin 1) is
+    low, some cycles after it could."""
+
+    def __init__(self, data: list[int], cpb: int, delay: int) -> None:
+        self.frames = [[0, *(b >> i & 1 for i in range(8)), 1] for b in data]
+        self.cpb, self.delay = cpb, delay
+        self.left = delay
+        self.bits: list[int] = []
+        self.started = 0
+
+    def resolve(self, pin_out: int, pin_oe: int) -> int:
+        rts_n = (pin_out | ~pin_oe) >> 1 & 1
+        if self.bits:
+            line = self.bits.pop(0)
+        elif self.frames and not rts_n and self.left == 0:
+            self.bits = [b for b in self.frames.pop(0) for _ in range(self.cpb)]
+            self.started += 1
+            self.left = self.delay
+            line = self.bits.pop(0)
+        else:
+            self.left -= bool(self.frames and not rts_n and self.left)
+            line = 1
+        return 0b1100 | rts_n << 1 | line
+
+
+@pytest.mark.parametrize("div", [0, 3, 41])
+def test_uart_rx_rts_never_loses_a_character(div: int) -> None:
+    """Whenever the word before is taken, and however fast the host answers RTS."""
+    data = [0x55, 0xA5, 0x00, 0xFF, 0x3C]
+    cpb = 8 * (div + 1)
+    for delay in range(0, cpb, max(1, cpb // 13)):
+        source = RtsSource(data, cpb, delay)
+        h = Harness(load("uart_rx_rts", div), source)
+        h.rx_ready = False
+        h.run(25 * cpb)
+        assert source.started == 2, "one is waiting, one more may come, not a third"
+        for _ in data:
+            h.rx_ready = True
+            h.run(3 + delay % 5)
+            h.rx_ready = False
+            h.run(12 * cpb + 2 * delay)
+        h.rx_ready = True
+        h.run(20 * cpb)
+        assert h.rx == data
 
 
 # ---- SPI ----------------------------------------------------------------

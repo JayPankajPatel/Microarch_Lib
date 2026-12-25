@@ -53,7 +53,7 @@ An edge tile that also carries the two pads of the old `E_IO` tile, so the fabri
    3. Delete old results first: `cut_loops.py` stops on a design with a loop, and a stale cut netlist then gives a wrong speed. If the log has `differs from constraint` warnings, run `timing/drop_conflicts.py` on it and repeat step 2 until it prints 0. This happens when a design routes a constant 1.
    4. `timing/cut_loops.py` writes a copy of the fabric without the routing's structural loops.
    5. `timing/fabric_sta.tcl` with `MODE=time`. Check that it reports no loops, no `differs from constraint` warnings, and no gate with 0.000 delay on the path.
-   6. `timing/pad_sta.tcl`, with the same files: the design's strobes to the memory or recorder, the memory's bits back, and the reset. A design that uses the memory can be too slow only there (ADR 0044).
+   6. `timing/pad_sta.tcl`, with the same files: the design's strobes to the memory or recorder, the memory's bits back, and the reset. A design that uses the memory can be too slow only there (ADR 0044). It ends with an error if a path misses 20 ns or a hold time.
 5. PIO alone, any program: `timing/routing_case.py`, then `timing/pio_tile_sta.tcl` with `TILE` set.
 6. Configuration loading: `timing/config_sta.tcl` with `TILES` set.
 
@@ -78,6 +78,10 @@ what the PIOs cannot (below). `uart_listener` feeds the recorder. `spi_fault` us
 | `can_from_sram` | sends one of eight CAN frames in the chip's memory when a UART character asks for it (needs 8 pads and the memory) | 55 | 54 MHz |
 
 Speeds are for the 6-column fabric. The counts are nextpnr's; the bitstream uses 2 to 5 more cells to supply constants (`spi_to_can`: 58 of 64). For the last two designs the speed includes the paths to the memory and back.
+
+**The reset of `spi_to_uart` is slower than its speed here:** two registers may leave it 0.4 ns late at 50 MHz in the slow corner (12.7 of 20 ns at 1.2 V and 25 C). That is harmless: they belong to
+`step` and `low`, the only registers in its logic cells. Both reset to 0 and stay 0 until the SPI PIO has its first byte, about 70 clocks later, so leaving the reset a clock late changes nothing. `pad_sta.tcl` still reports
+it. Every other design leaves the reset within 18.7 ns.
 
 - `run.sh <project> <build>` builds the bitstreams and checks them on the fabric RTL. `run_gates.sh` repeats the checks on the hardened tiles' netlists.
 - `bridge_tb.v` models the UART, SPI target and I2C target from the pads, with random data and clock stretching. It checks the I2C edges against the Fast-mode (400 kHz) limits at a 50 MHz fabric clock.
@@ -114,12 +118,15 @@ Speeds are for the 6-column fabric. The counts are nextpnr's; the bitstream uses
 |---|---|---|
 | PIO row 1, `uio[5:4]` | TXD, RXD | TXD, RXD |
 | PIO row 2, `uio[0]` | SCK | UART in, 115200 baud at 50 MHz |
-| `uio[1]`, `[2]`, `[3]` | MOSI, MISO, CS_n | not used, never driven |
+| `uio[1]` | MOSI | `RTS_n` out, for the host's CTS: low = send the next character |
+| `uio[2]`, `[3]` | MISO, CS_n | not used, never driven |
 | Pads in | 1 `go` | 4 to 1 taken by the memory |
 | Pads out | 2 `sent`, 3 busy | 3 a request waits, 6 low while a frame is on the bus; 2 to 0 and 5 go to the memory |
 
 - Fill the memory with `can_image([(identifier, data), ...])` from `blocks/pio/sw/can_slots.py`, up to eight frames, then load the bitstream with `memory_settings()`.
-- The character `0` to `7` sends that frame until a node acknowledges it. One more character may follow; for the next, wait until pad out 3 falls.
+- The character `0` to `7` sends that frame until a node acknowledges it.
+- **Send a character only while `RTS_n` is low, the first one too** (ADR 0045). A UART with hardware flow control does that by itself. Then every request is sent, in order, with one waiting in the PIO while the frame before it is on the bus. Put a pull-up on `RTS_n`: until the design runs, the pin is off.
+- Pad out 3 falling does not mean "ready": a character may still be waiting inside. Without `RTS_n`, send one, wait until pad out 3 has risen and fallen, then the next.
 - Request only slots that hold a frame.
 - 1 Mbit/s at 40 MHz with `CAN_DIV` 1; the UART then needs `UART_DIV` 42 for 115200 baud.
 
@@ -192,6 +199,11 @@ Timing, recorded from the RTL by `blocks/pio/docs/waveforms/gen_chip_config.py`:
 
 Nothing on the chip is defined until the first clock edge with `rst_n` low.
 
+**A reset aborts traffic** (ADR 0046). At the first clock edge that sees `rst_n` low, the chip starts to release its PIO pins. A change due at the same edge can still reach a pin briefly, also a pull-low on an open-drain line that was released. That last pulse has no guaranteed width.
+
+- Before a reset, wait until a finite replay is over and other driven buses are idle, or make sure that the receiving device ignores the abort.
+- If a partial edge matters in a looping or triggered replay, have another way to deselect or reset the receiver.
+
 ![The header and one frame being loaded](../../waveforms/chip_load.svg)
 
 ![The end word starts the design](../../waveforms/chip_start.svg)
@@ -219,7 +231,7 @@ The competition's FAQ estimates 10 ns for the round trip through mux and pads. `
 
 | Path | Works up to | Fails at |
 |---|---|---|
-| all chip tests, every pin | 10 ns (45 of 45 tests, each alone) | |
+| all chip tests, every pin | 10 ns (47 of 47 tests, each alone) | |
 | SPI at clk/8 (6.25 MHz): chip, pads and the SPI device's own delay together | 40 ns | 41 ns |
 | CAN 500 kbit/s: RXD against TXD | 1,550 ns | 1,600 ns |
 | CAN 1 Mbit/s at 40 MHz: RXD against TXD | 750 ns, not tried further | |
@@ -240,13 +252,15 @@ Bits 10 and 9 of the bitstream's last word give the same memory to a player or t
 
 - **Fill it first:** reset, `FAB0FABE`, 512 bytes, `CS_n` high. Then load a bitstream as always.
 - **Replay** (`replay_settings()`, `replay_image()` in `snapshot.py`): plays `(wait, levels)` on the PIO pins you choose, exact to the clock, once or in a loop, at once or after a trigger. `open_drain=True` is for I2C. The other pins stay with the loaded design, and any bitstream will do if it has nothing to say.
-- **To change a recording and play it:** `blocks/pio/sw/bus_trace.py` inverts one bit of a clocked bus (`flip`) or moves one edge (`move`), and writes the memory content for the replay. From Python: `decode(dump).changes()`, `flip_bit()` or `move_edge()`, `replay_image(changes, pins)`. `test_perturb.py` does both through the chip's pins.
+    - The first wait must fit one entry: any time up to 32 clocks, then every 2nd up to 64, every 4th up to 128 and so on. `replay_image()` refuses others. A recording always fits. In a loop, the rest of a longer pause goes at the end, as an entry that repeats the last levels.
+    - Reset only after the end if a partial edge matters: see "A reset aborts traffic" above.
+- **To change a recording and play it:** `blocks/pio/sw/bus_trace.py` inverts one bit of a clocked bus (`flip`) or moves one edge (`move`), and writes the memory content for the replay. From Python: `decode(dump).changes()`, `flip_bit()` or `move_edge()`, `replay_image(changes, pins)`. Give `flip` the chip select (`--select`), or the first bit of a burst also changes the idle time before it. `test_perturb.py` does both through the chip's pins.
 - **To look at it:** `bus_trace.py vcd` exports a recording for sigrok or PulseView. [Samples](../../traces/README.md) with what sigrok reads in them.
 - **For a design** (`memory_settings(start)`): 4 bits at a time through the pads. `uo_out[3:0]` data, `[4]` write, `[5]` next, `[6]` set address, `[7]` rewind; the bits arrive on pads in 4 to 1, 4 clock edges after a strobe. `bridges/uart_memo.v` is the example.
 - `FAB0FABD` reads the memory back after any of this.
 
 - `gen_top.py <project>` writes `tt_um_jaypankajpatel_pio_fabric.v` from the project's `eFPGA_top.v`; `spi_cfg.sv` is the loader.
-- `run_sim.sh <build of bridges/run.sh>`: the bridge checks through the chip pins, on RTL. `run_gates.sh`: the same on the post-layout netlists.
+- `run_sim.sh <build of bridges/run.sh>`, with `PDK_ROOT` set: the bridge checks through the chip pins, on RTL. For the post-layout netlists use `cocotb/`.
 - `cocotb/`: whole-chip tests with published UART, SPI, I2C and CAN models (ADR 0034). `pixi run -e chip make -C <this dir>/tt_top/cocotb BUILD=<build of bridges/run.sh>`; add `COCOTB_TEST_MODULES=test_can`, `test_three`, `test_snapshot`, `test_pins`, `test_fault`, `test_memory`, `test_can_memory` or `test_perturb` for the others. `CHIP_SOURCES` runs them on the post-layout netlists.
 - `harden.sh`: the layout, with Tiny Tapeout's own build (LibreLane 3.1.0) in a folder made from their template. `config.json` holds the settings, `prepare_macros.py` copies the fabric and memory blocks into it.
 - `pdn_cfg.tcl`: the power grid.

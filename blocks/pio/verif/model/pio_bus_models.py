@@ -29,6 +29,7 @@ class Harness:
     dut: Dut
     env: Env = field(default_factory=PullUps)
     rx_beat_bits: int = 4
+    rx_ready: bool = True
     tx: deque[int] = field(default_factory=deque)
     rx: list[int] = field(default_factory=list)
     irqs: int = 0
@@ -48,7 +49,7 @@ class Harness:
             en=en,
             tx_tvalid=bool(self.tx),
             tx_tdata=self.tx[0] if self.tx else 0,
-            rx_tready=True,
+            rx_tready=self.rx_ready,
         )
 
     def account(self, inp: PioIn, out: PioOut) -> None:

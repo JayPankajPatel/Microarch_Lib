@@ -1,0 +1,19 @@
+; UART receiver with hardware flow control: uart_rx.pio plus RTS_n on pin 1, for the host's CTS.
+; RTS_n is low from when a start bit would be seen until one is. So it stays high while a character
+; waits here for the fabric to take the one before. Pin 0 = RX. SM tick = 8x baud.
+.in_base 0
+.set_base 1
+.set_count 1
+.in_shift right
+        set pins, 1             ; not ready (value first: no glitch)
+        set pindirs, 0b0010
+idle:   wait 1 pin 0            ; line idle, or the stop bit of the character before
+        set pins, 0             ; ready
+        wait 0 pin 0            ; falling edge of start bit
+        set pins, 1
+        set x, 7        [7]
+        nop                     ; first sample ~1.4-1.6 bits after the edge
+bit:    in pins, 1      [6]
+        jmp x-- bit             ; 8 ticks per data bit
+        push
+        jmp idle

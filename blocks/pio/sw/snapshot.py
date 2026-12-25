@@ -58,14 +58,22 @@ def time_codes(n: int) -> list[int]:
 def replay_image(changes: list[tuple[int, int]], pins: int) -> bytes:
     """Memory content that plays (clocks since the change before, levels) on some pins.
 
-    The first time is the wait at the start; with loop, also how long the last levels stay.
+    The first time is the wait at the start; with loop, also how long the last levels stay. It must
+    be a time that one entry can hold: until 32 clocks any, then every 2nd, 4th, and so on.
     """
     entries: list[int] = []
     before = None
     for wait, levels in changes:
         codes = time_codes(wait) if wait else [0]
-        held = levels if before is None else before
-        entries += [c << 8 | held for c in codes[:-1]] + [codes[-1] << 8 | levels]
+        if before is None:
+            if len(codes) > 1:
+                # A piece in front would turn the pins on too early, and replace the last levels in a loop.
+                raise ValueError(
+                    f"the first wait can be {clocks(codes[0])} clocks, not {wait}. For a loop, add "
+                    "the rest at the end as an entry with the last levels again"
+                )
+            before = levels
+        entries += [c << 8 | before for c in codes[:-1]] + [codes[-1] << 8 | levels]
         before = levels
     if not 0 < len(entries) <= RING:
         raise ValueError(f"{len(entries)} entries, the memory holds {RING}")

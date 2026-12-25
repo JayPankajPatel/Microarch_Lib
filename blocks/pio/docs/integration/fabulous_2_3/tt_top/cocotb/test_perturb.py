@@ -67,7 +67,10 @@ async def one_spi_bit(dut):
     changed[n // 8] ^= 0x80 >> n % 8
     versions = {
         "spi_replayed": (trace, data),
-        "spi_one_bit_changed": (flip_bit(trace, clock=0, data=1, n=n), bytes(changed)),
+        "spi_one_bit_changed": (
+            flip_bit(trace, clock=0, data=1, n=n, select=3),
+            bytes(changed),
+        ),
     }
     for name, (version, want) in versions.items():
         target.bursts.clear()

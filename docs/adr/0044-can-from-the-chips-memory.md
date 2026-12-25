@@ -101,4 +101,4 @@ The model stays as it is. The rule is: a bitstream counts only after the chip te
 
 ## More Information
 
-Builds on ADR 0037 and 0043. Issue #33.
+Builds on ADR 0037 and 0043. Issue #33. ADR 0045 replaces the rule for sending the next request.

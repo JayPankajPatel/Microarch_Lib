@@ -27,6 +27,28 @@ def test_image_has_entries_and_header() -> None:
     assert words[RING] == 0x3C03 and not any(words[4:RING])
 
 
+@pytest.mark.parametrize("wait", [0, 1, 31, 32, 34, 62, 64, 992, clocks(255)])
+def test_first_wait_that_one_entry_can_hold(wait: int) -> None:
+    image = replay_image([(wait, 1), (2, 0)], pins=1)
+    assert clocks(image[0]) == wait and image[1] == 1
+    assert image[-1] == 1, "two entries"
+
+
+@pytest.mark.parametrize("wait", [33, 63, 65, 300, clocks(255) + 1])
+def test_first_wait_is_never_split(wait: int) -> None:
+    """The first piece would drive the pins too early, and cut the last levels short in a loop."""
+    with pytest.raises(ValueError, match=f"not {wait}"):
+        replay_image([(wait, 1), (2, 0)], pins=1)
+    # In a loop the rest can go to the end.
+    first, *rest = time_codes(wait)
+    ends = [(clocks(c), 0) for c in rest]
+    image = replay_image([(clocks(first), 1), (2, 0), *ends], pins=1)
+    assert (
+        clocks(image[0]) + sum(clocks(image[4 + 2 * i]) for i in range(len(rest)))
+        == wait
+    )
+
+
 def test_image_too_long() -> None:
     with pytest.raises(ValueError, match="256 entries"):
         replay_image([(1, i & 1) for i in range(256)], pins=1)

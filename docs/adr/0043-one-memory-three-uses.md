@@ -118,7 +118,7 @@ the new address can be taken a fixed number of clock edges after the one that ra
 | First entry | Its levels are there before any enable goes on, or a pin would drive the old level for an instant. No clock is lost: the player reads the header and entry 0 while the design is held in reset. |
 | Trigger | Entry 0 with time 0 is on the pins with the 3rd clock edge that sees the pin's new level (two flip-flops synchronize it), or the 2nd that sees `uo_out[5]`. |
 | Changing hands | In a replay all PIO pins stay off until the player has read which ones are its own. So a pin changes hands only while it is off. |
-| Reset during a replay | Only the enables go off, the levels stay (ADR 0040). |
+| Reset during a replay | Only the enables go off, the levels stay (ADR 0040). One exception: ADR 0046. |
 | Two drivers | A pin is the player's or the PIO's for the whole run. With open drain the player never drives high, as I2C needs. |
 | Data that looks like a command | After `FAB0FABE` everything up to `CS_n` high is data, `FAB0FAB1` too. |
 | Too much, too little | Words after the 256th are ignored. An unfinished word is not written. |

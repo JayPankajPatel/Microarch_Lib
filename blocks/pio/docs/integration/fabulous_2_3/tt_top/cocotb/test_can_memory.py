@@ -7,14 +7,17 @@ cocotbext-uart's.
 from __future__ import annotations
 
 import random
+from contextlib import suppress
+from itertools import count, pairwise
 
 import can_checks
 import cocotb
 from can_checks import BIT_NS, CLOCK_NS, CanTB
 from can_slots import SLOTS, can_image, request
-from cocotb.triggers import FallingEdge, with_timeout
+from cocotb.triggers import FallingEdge, Timer, with_timeout
 from cocotb.utils import get_sim_time
 from cocotbext.can import Frame
+from cocotbext.can.codec import CanError
 from cocotbext.uart import UartSource
 from snapshot import memory_settings
 from test_chip import ChipTB
@@ -22,7 +25,8 @@ from test_memory import MemoryTB
 
 BAUD = 115_200 * 20 // CLOCK_NS
 WAITING = 1 << 3  # pads out: a request is not done yet
-FREE = 0b1111  # the second PIO's pins
+RTS_N = 1 << 1  # PIO pin: low while the UART can take a character
+FREE = 0b1101  # the second PIO's other pins
 
 
 class MemoryCanTB(CanTB, MemoryTB):
@@ -48,7 +52,12 @@ class MemoryCanTB(CanTB, MemoryTB):
         await self.fill(self.image)
         ChipTB.used = False  # the same design again: no need to blank the fabric first
         await self.load("can_from_sram", memory_settings())
-        await self.clocks(100)
+        await with_timeout(self.ready(), 20, "us")
+
+    async def ready(self) -> None:
+        """What a host's CTS input does before every character."""
+        while int(self.dut.pad1.value):
+            await FallingEdge(self.dut.pad1)
 
     async def count_done(self) -> None:
         while True:
@@ -120,7 +129,8 @@ async def any_slot_in_any_order(dut):
     tb = MemoryCanTB(dut)
     frames = some_frames(SLOTS)
     await tb.start(frames)
-    order = [n for a in range(SLOTS) for b in range(a, SLOTS) for n in (a, b)]
+    order = [n for a in range(SLOTS) for b in range(a, SLOTS) for n in (a, b)] + [0]
+    assert len(set(pairwise(order))) == SLOTS**2
     for n in order:
         await tb.send(frames[n])
     await tb.stop()
@@ -140,6 +150,57 @@ async def one_request_ahead(dut):
         for frame in pair:
             assert (await with_timeout(tb.peer.recv(), 1, "ms")).frame == frame
         await tb.finish()
+
+
+@cocotb.test(timeout_time=60, timeout_unit="ms")
+async def many_requests_with_rts(dut):
+    """A host that sends whenever RTS_n is low gets every frame, once and in order. Meanwhile another
+    node wins arbitration, and frames stay without an ACK."""
+    tb = MemoryCanTB(dut)
+    frames = [Frame(0x600 | n, bytes([n]) * (n % 3)) for n in range(SLOTS)]
+    await tb.start(frames)
+    asked = [random.choice(frames) for _ in range(40)]
+
+    async def host() -> None:
+        for frame in asked:
+            await tb.ready()
+            await Timer(random.choice([1, random.randrange(1, 9000)]), "ns")
+            tb.ask(frame)
+            await tb.uart.wait()
+
+    async def rival() -> None:
+        """Joins some of our frames at their SOF. Its identifier is the lower one."""
+        node = tb.node()
+        for n in count():
+            await Timer(random.randrange(1, 600) * BIT_NS, "ns")
+            await node._idle(10)
+            await FallingEdge(dut.pad4)
+            with suppress(CanError):  # it got no ACK
+                await node._transfer(Frame(n, random.randbytes(n % 4)), None)
+            node.bus.drive(node, 1)
+
+    sending = cocotb.start_soon(host())
+    others = cocotb.start_soon(rival())
+    got, repeated, lost = [], 0, 0
+    while len(got) < len(asked):
+        tb.peer.acknowledge = random.random() < 0.7
+        with suppress(
+            CanError
+        ):  # the rival signals an error when its frame gets no ACK
+            seen = await with_timeout(tb.peer.recv(), 2, "ms")
+            if seen.frame.identifier >= 0x600:
+                assert seen.frame == asked[len(got)]
+                if seen.acknowledged:
+                    got.append(seen.frame)
+                else:
+                    repeated += 1
+            else:
+                lost += 1
+    others.cancel()
+    assert repeated and lost
+    dut._log.info("%d without an ACK, %d lost arbitration", repeated, lost)
+    await sending
+    await tb.finish()
 
 
 @cocotb.test(timeout_time=40, timeout_unit="ms")

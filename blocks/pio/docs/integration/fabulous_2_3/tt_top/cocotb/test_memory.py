@@ -118,7 +118,8 @@ async def open_drain_loop(dut):
     """Two wires that are only ever pulled low, over and over, beside a working PIO."""
     tb = MemoryTB(dut)
     await tb.begin()
-    changes = [(300, 0b11), (40, 0b10), (100, 0b00), (77, 0b01), (33, 0b11)]
+    # The last levels stay 12 + 288 = 300 clocks: the first entry cannot hold 300.
+    changes = [(288, 0b11), (40, 0b10), (100, 0b00), (77, 0b01), (33, 0b11), (12, 0b11)]
     await tb.fill(replay_image(changes, pins=0b11))
     await tb.load("uart_listener", replay_settings(loop=True, open_drain=True))
     while int(dut.uio_oe.value) == 0:
@@ -131,6 +132,29 @@ async def open_drain_loop(dut):
                 assert int(dut.uio_out.value) & 0b11 == 0
                 await FallingEdge(tb.clk)
     await tb.stop()
+
+
+@cocotb.test()
+async def first_wait_and_loop(dut):
+    """The first wait is exact, before the pins go on and where the loop closes."""
+    tb = MemoryTB(dut)
+    await tb.begin()
+    starts = {}
+    for first, rest in [(0, 0), (1, 0), (31, 0), (32, 0), (32, 1), (62, 3), (992, 9)]:
+        ends = [(rest, 0)] if rest else []
+        await tb.fill(replay_image([(first, 1), (2, 0), *ends], pins=1))
+        await tb.load("uart_listener", replay_settings(loop=True))
+        starts[first, rest] = 0
+        while not int(dut.uio_oe.value):
+            await FallingEdge(tb.clk)
+            starts[first, rest] += 1
+        # As the last one's successor, entry 0 comes after one clock at the earliest.
+        period = [1] * 2 + [0] * max(first + rest, 1)
+        want = (period * 5)[: max(3 * len(period), 10)]
+        assert await tb.pins(len(want)) == [(1, v) for v in want]
+        await tb.stop()
+    zero = starts[0, 0]
+    assert starts == {(w, r): zero + w for w, r in starts}
 
 
 @cocotb.test()
