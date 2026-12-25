@@ -91,7 +91,7 @@ it. Every other design leaves the reset within 18.7 ns.
 - `pio_programs.vh` comes from `gen_programs.py`. Rerun it after changing a program.
 - Rule for one step counter per transaction: an engine pushes the result of word n before it pulls word n+1, so hold `tx_tvalid` low while a result is draining.
 - `uart_to_i2c` does not report a NACK, and `i2c_to_uart` does not report one on its second address byte: they were made to fit 16 cells.
-- To run them on real hardware, see `pio_fabric/` in the AS02MC04 card repo (`Alibaba-Card-Bringup`): the fabric emulated on a Kintex UltraScale+ and driven over PCIe.
+- To run them on real hardware, see `pio_chip/` in the AS02MC04 card repo (`Alibaba-Card-Bringup`, private for now): the whole chip emulated on a Kintex UltraScale+ and driven over PCIe.
 
 ### CAN: PIO timing plus logic cells
 

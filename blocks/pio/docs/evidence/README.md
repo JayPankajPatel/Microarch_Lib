@@ -1,6 +1,6 @@
 # Where each number comes from
 
-For the claims in the [submission guide](../submission.md). Everything is simulation, proof or analysis of the layout; there is no silicon yet.
+For the claims in the [submission guide](../submission.md). Everything in the tables is simulation, proof or analysis of the layout; there is no silicon yet. The chip also ran on an FPGA card, see the end.
 
 - **Library** is this repository. The chip tests below ran on commit `1b11b01` with the changes of the commit after it: the read test and stricter host tools. CAN at 1 Mbit/s ran on `7e82637`; the design and its tests are the same.
 - **Build** is the Tiny Tapeout build of the submission repository, commit `949af75`, GitHub run 51715807276. That repository is private for now.
@@ -48,5 +48,5 @@ For the claims in the [submission guide](../submission.md). Everything is simula
 
 - Silicon, a real board, a real bus. That includes the read rate: no delay was measured.
 - Simulation with gate delays; supply drop that changes with time.
-- The fabric on the Kintex card: built, never run.
+- The run on the Kintex card (2026-12-25, 13 of 13 tests) shows the logic working on an FPGA. It says nothing about the chip's speed, missing resets or real wiring. Its log is not in this folder yet.
 - The blind draw (#39): the [rules](../blind_draw/README.md) are fixed, there are no results yet.

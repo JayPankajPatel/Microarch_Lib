@@ -140,7 +140,7 @@ Keep the clock running. Before reading or filling, hold `rst_n` low for at least
 
 **Not verified:** silicon, a real board or bus, and simulation with real gate delays. The chip was emulated on a Kintex UltraScale+ card on 2026-12-25: 13 of 13 tests passed, covering the memory, the bridges, CAN, record and replay. The chip's top level, loader and recorder were the submitted source. The fabric's configuration latches became flip-flops and the SRAMs were built from the vendor's simulation model. In those tests the SPI, I2C and CAN partners were software models on the host, which also stepped the clock. One design, `spi_to_uart`, also ran by itself at up to 62.5 MHz against an SPI target on the FPGA, 100 of 100 runs. That is the FPGA's speed, not the chip's, and the card shows nothing about missing resets (its registers start at 0) or real wiring. No video exists yet.
 
-The reasons behind each decision are in [`docs/adr/`](../../../docs/adr/README.md), 0030 to 0046. How to rebuild everything: [`fabulous_2_3/README.md`](integration/fabulous_2_3/README.md). Instruction set: [design document](../../../docs/design-specs/2026-12-21-pio-design.md).
+The reasons behind each decision are in [`docs/adr/`](../../../docs/adr/README.md), 0030 to 0047. How to rebuild everything: [`fabulous_2_3/README.md`](integration/fabulous_2_3/README.md). Instruction set: [design document](../../../docs/design-specs/2026-12-21-pio-design.md).
 
 ## How AI was used
 
