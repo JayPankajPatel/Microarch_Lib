@@ -87,6 +87,7 @@ it. Every other design leaves the reset within 18.7 ns.
 - `bridge_tb.v` models the UART, SPI target and I2C target from the pads, with random data and clock stretching. It checks the I2C edges against the Fast-mode (400 kHz) limits at a 50 MHz fabric clock.
 - `run.sh` fixes the placement seed of each design (best of 8 to 160, for the 6-column fabric; set `SEEDS` for another). Other seeds go as low as 32 MHz, so time the bitstream you use.
 - Reset every register, data registers too, and let the resets use the flip-flops' reset pins (`run.sh` does). A lookup table that holds its own unknown value keeps it unknown on the netlist, also when a new one is loaded.
+- Give both PIOs the design's reset, also one that the design does not use, or it can drive its pins after a power-up (ADR 0047). `gen_top.py` adds the unused ones. For a bitstream made another way, run `tt_top/cocotb/check_pio_reset.py`.
 - `pio_programs.vh` comes from `gen_programs.py`. Rerun it after changing a program.
 - Rule for one step counter per transaction: an engine pushes the result of word n before it pulls word n+1, so hold `tx_tvalid` low while a result is draining.
 - `uart_to_i2c` does not report a NACK, and `i2c_to_uart` does not report one on its second address byte: they were made to fit 16 cells.

@@ -35,7 +35,11 @@ read -ra seeds <<<"${SEEDS:-17 34 6 43 8 13 30 1 20 18 51}"
 for k in "${!designs[@]}"; do
   d=${designs[k]} seed=${seeds[k]}
   sed -i "s/\"X2Y/\"${col}Y/" "$d.v"
-  python3 "$here/gen_top.py" "$proj" "$d" >"top_$d.v"
+  # These two leave a PIO unused and stay as they were submitted: ../tt_top/cocotb/check_pio_reset.py shows
+  # that pad 0 resets it all the same. For every other design gen_top.py takes care of that (ADR 0047).
+  idle=
+  case $d in uart_listener | spi_fault) idle=--leave-idle-pios ;; esac
+  python3 "$here/gen_top.py" "$proj" "$d" $idle >"top_$d.v"
   sed "s|^USER_DESIGN_VERILOG=.*|USER_DESIGN_VERILOG=pio_unit.v $d.v|; s|^TOP_WRAPPER_VERILOG=.*|TOP_WRAPPER_VERILOG=top_$d.v|; s|^BUILD_DIR=.*|BUILD_DIR=.|; s|^FAB_PROJ_ROOT=.*|FAB_PROJ_ROOT=$proj|" \
     "$proj/Test/Makefile" >Makefile
   # Every design uses the flip-flops' reset inputs: with resets made of lookup tables, registers stay X
@@ -47,6 +51,11 @@ for k in "${!designs[@]}"; do
   FAB_ROOT=$proj make DESIGN=$d "CUSTOM_PRIMS=$prims" run_yosys >"$d.yosys.log" 2>&1
   FAB_ROOT=$proj nextpnr-generic --uarch fabulous --json "$d.json" -o fasm="$d.fasm" --freq 60 --seed "$seed" --timing-allow-fail \
     --report "$d.report.json" -l "$d.npnr.log" -q
+  IFS=:/ read -r _ used all < <(grep -m1 -oE 'pio_bel: *[0-9]+/ *[0-9]+' "$d.npnr.log" | tr -d ' ')
+  if [ -z "$idle" ] && [ "$used" != "$all" ]; then
+    echo "$d: a PIO has no reset (ADR 0047)" >&2
+    exit 1
+  fi
   bit_gen -genBitstream "$d.fasm" "$proj/.FABulous/bitStreamSpec.bin" "$d.bin" >"$d.bitgen.log" 2>&1
   python3 "$proj/Test/makehex.py" "$d.bin" 16384 "$d.hex"
   echo "$d: $(grep -oE 'FABULOUS_LC: *[0-9]+/ *[0-9]+' "$d.npnr.log" | head -1)"

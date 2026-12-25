@@ -107,6 +107,8 @@ chip_load.py can_from_sram.hex out.bin --memory --from old.hex       # while old
 ![The header and one frame](waveforms/chip_load.svg)
 ![The end word starts the design](waveforms/chip_start.svg)
 
+**Your own design must reset both PIOs with `ui_in[0]`, also one that it does not use** (ADR 0047). A PIO that is never reset can drive its pins with random values after a power-up. Our build script does this by itself, and none of the eleven designs above has the fault.
+
 ### The memory
 
 Keep the clock running. Before reading or filling, hold `rst_n` low for at least one rising clock edge with `CS_n` high, release it and wait at least 3 clocks. While `rst_n` is low the loader hears nothing.

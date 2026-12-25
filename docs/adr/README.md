@@ -52,3 +52,4 @@ To add a new one: copy `template.md` (base format is [MADR](https://adr.github.i
 | [0044](0044-can-from-the-chips-memory.md) | CAN sends one of eight frames from the chip's memory, asked for by a UART character: the frame's number is its address; designs are also timed through their pads | Accepted |
 | [0045](0045-hardware-flow-control-for-can-requests.md) | The UART that asks for CAN frames drives `RTS_n`, because a falling "request waits" pad does not mean that the PIO can hear the next character | Accepted |
 | [0046](0046-a-reset-cuts-a-replay-off.md) | A reset at an edge of a replay can show the next level briefly, and not only the player does that; the chip stays as it is, and a reset is defined as an abort | Accepted |
+| [0047](0047-every-design-resets-both-pios.md) | A PIO that a design does not use can drive its pins after a power-up, so the build gives every PIO the design's reset; the chip stays as it is | Accepted |
