@@ -1,6 +1,6 @@
 # PIO FPGA fabric: a chip that is reprogrammed for each protocol
 
-Entry for Jane Street's Protocol Emulator ASIC competition: IHP CMOS5L, Tiny Tapeout 8x4 slot. Everything here is simulation, proof and layout; there is no silicon yet.
+Entry for Jane Street's Protocol Emulator ASIC competition: IHP CMOS5L, Tiny Tapeout 8x4 slot. The evidence here is simulation, proof, layout and one FPGA run; there is no silicon yet.
 
 **A protocol gearbox:** one bitstream takes data in on one bus, builds the frame, and sends it out on another. The PIOs handle the timing, the logic cells handle the framing, and there is no processor.
 
@@ -136,7 +136,7 @@ Keep the clock running. Before reading or filling, hold `rst_n` low for at least
 | Swapping designs | all 121 pairs of our eleven designs, with the safe order; and a proof that the fabric cannot invert a signal while its tables are off | 121 of 121, proven |
 | Layout | Tiny Tapeout's build and precheck, run locally and on GitHub with the same layout as result; power traced in the GDS, supply drop, current density | clean, 10 of 10, 10.7 mV, at most 87% of the limit |
 
-**Not verified:** silicon, a real board or bus, and simulation with real gate delays. An emulation of the fabric on a Kintex UltraScale+ card is built and meets timing, but has not been run on the card. No video exists yet.
+**Not verified:** silicon, a real board or bus, and simulation with real gate delays. The chip was emulated on a Kintex UltraScale+ card on 2026-12-25: 13 of 13 tests passed, covering the memory, the bridges, CAN, record and replay. The chip's top level, loader and recorder were the submitted source. The fabric's configuration latches became flip-flops and the SRAMs were built from the vendor's simulation model. In those tests the SPI, I2C and CAN partners were software models on the host, which also stepped the clock. One design, `spi_to_uart`, also ran by itself at up to 62.5 MHz against an SPI target on the FPGA, 100 of 100 runs. That is the FPGA's speed, not the chip's, and the card shows nothing about missing resets (its registers start at 0) or real wiring. No video exists yet.
 
 The reasons behind each decision are in [`docs/adr/`](../../../docs/adr/README.md), 0030 to 0046. How to rebuild everything: [`fabulous_2_3/README.md`](integration/fabulous_2_3/README.md). Instruction set: [design document](../../../docs/design-specs/2026-12-21-pio-design.md).
 
