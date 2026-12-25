@@ -2,6 +2,18 @@
 
 Entry for Jane Street's Protocol Emulator ASIC competition: IHP CMOS5L, Tiny Tapeout 8x4 slot. Everything here is simulation, proof and layout; there is no silicon yet.
 
+**A protocol gearbox:** one bitstream takes data in on one bus, builds the frame, and sends it out on another. The PIOs handle the timing, the logic cells handle the framing, and there is no processor.
+
+For example `spi_to_can`, from an SPI memory to a CAN bus:
+
+| Step | Done by |
+|---|---|
+| Read ID, length and data from the memory, SPI at 3.125 MHz | PIO 1 |
+| Add the CRC-15 and the stuff bits, wait for an idle bus, give way in arbitration, check the ACK, send again if there is none | 55 logic cells |
+| Send and sample each bit at 500 kbit/s | PIO 2 |
+
+The bridges between UART, SPI and I2C need 7 to 27 logic cells, because the PIOs do most of the work there.
+
 ## What it is
 
 ![The fabric: logic tiles, PIO tiles, loader and recorder strip](figures/fabric.svg)
