@@ -1,0 +1,14 @@
+Slow corner (1.08 V, 125 C), ns. Slowest path of each kind; * = the design does not use it, so it does not count.
+
+design            inside  to mem/rec  from mem   reset  slowest    MHz
+can_from_sram      18.51       15.25     14.67   18.65    18.65   53.6
+i2c_to_spi         16.30       8.97*    17.53*   17.20    17.20   58.2
+i2c_to_uart        17.89       6.32*    19.69*   18.70    18.70   53.5
+spi_fault          16.31      13.68*    10.48*   13.20    16.31   61.3
+spi_to_can         16.38      11.86*     4.99*   17.22    17.22   58.1
+spi_to_uart        18.76       7.22*         -   20.43    18.76   53.3  reset left out: harmless, see the build guide
+three_protocols    17.36       8.65*    17.48*   17.67    17.67   56.6
+uart_listener       9.12       12.08    10.92*    8.53    12.08   82.8
+uart_memo          18.59       19.00     10.88   16.50    19.00   52.6
+uart_to_i2c        16.27       5.74*    17.57*   16.93    16.93   59.1
+uart_to_spi        17.30       5.73*    18.17*   17.54    17.54   57.0

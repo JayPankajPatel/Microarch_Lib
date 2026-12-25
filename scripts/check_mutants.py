@@ -3,6 +3,8 @@
 
 usage: check_mutants.py <proof.sby> [task]
 
+A proof with tasks needs one named: together, the last to finish would decide the verdict.
+
 ``<proof>.mutants`` next to the .sby lists the bugs, one per block, separated by blank lines:
 
     # what the bug is
@@ -72,6 +74,8 @@ def run(sby: Path, task: list[str], name: str, mutant: Mutant | None) -> str:
 def main() -> int:
     sby = Path(sys.argv[1]).resolve()
     task = sys.argv[2:3]
+    if not task and "[tasks]" in sby.read_text():
+        raise SystemExit(f"{sby.name} has several tasks, name one: prove, rules, ...")
     mutants = read_mutants(sby.with_suffix(".mutants"))
     clean = run(sby, task, "clean", None)
     print(f"{clean:9s} unchanged design")

@@ -1,0 +1,9 @@
+OpenCores CAN controller (github.com/freecores/can 470f0e7), can_top, Yosys 0.70: synth -flatten -top can_top -lut 4; stat
+      297   $_DFFE_PP0P_
+       18   $_DFFE_PP1P_
+     1096   $_DFFE_PP_
+       23   $_DFF_PP0_
+        2   $_DFF_PP1_
+        6   $_DFF_P_
+       15   $_SDFFE_PP0P_
+     2508   $lut

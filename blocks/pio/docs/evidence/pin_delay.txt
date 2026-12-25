@@ -1,0 +1,4 @@
+SPI fault design, chip pin to chip pin, ns (without pads): data arrival, slowest and fastest edge
+slow_1p08V_125C: 13.084 11.438 
+typ_1p20V_25C: 8.221 7.046 
+fast_1p32V_m40C: 5.329 4.621 

@@ -1,0 +1,213 @@
+scripts/check_mutants.py, one bug at a time. FAIL: a counterexample. UNKNOWN: the induction no longer closes. Both mean noticed.
+
+uart_tx rules exit 0 10 of 10 bugs noticed, 10 by counterexample
+uart_rx rules exit 0 10 of 10 bugs noticed, 10 by counterexample
+replay prove exit 0 23 of 23 bugs noticed, 22 by counterexample
+recorder prove exit 0 26 of 26 bugs noticed, 18 by counterexample
+mem_stream prove exit 0 21 of 21 bugs noticed, 21 by counterexample
+spi_cfg prove exit 0 37 of 37 bugs noticed, 7 by counterexample
+tt_top prove exit 0 49 of 49 bugs noticed, 22 by counterexample
+
+== mem_stream
+PASS      unchanged design
+FAIL      rewind goes to word 0
+FAIL      starts at word 0
+FAIL      the address is shifted in from the left
+FAIL      set keeps the place in the word
+FAIL      a write does not count up
+FAIL      next does not count up
+FAIL      counts only within a word
+FAIL      low half first when reading
+FAIL      low half first when writing
+FAIL      a write changes the whole word
+FAIL      the read takes the place of the next read
+FAIL      no read after a write
+FAIL      reads the old address
+FAIL      writes the next address
+FAIL      a write wins over set
+FAIL      a write wins over rewind
+FAIL      reads and writes at once
+FAIL      writes after enable has gone
+FAIL      strobes count before run
+FAIL      q comes a clock late
+FAIL      writes the data of the clock after
+21 of 21 bugs noticed
+
+== recorder
+PASS      unchanged design
+UNKNOWN   the ring is one word too long and overwrites the header
+UNKNOWN   freezes one entry late
+FAIL      the longest setting keeps one entry too few
+FAIL      a second trigger starts the count again
+FAIL      triggers although switched off
+FAIL      triggers on the other edge
+UNKNOWN   goes on writing once frozen
+FAIL      writes an entry in the reset clock, instead of the header
+FAIL      no header
+UNKNOWN   header without the wrapped flag
+FAIL      keeps the old levels
+FAIL      misses a change of the last pin
+FAIL      pins pass only one flip-flop
+FAIL      reads while it writes
+FAIL      a read cannot be stopped
+FAIL      a read goes on during a recording
+FAIL      an entry after three nibbles
+FAIL      sends without being asked
+FAIL      a recording that cuts off a read starts in the wrong slot
+UNKNOWN   the host's words go on past the end of the memory
+UNKNOWN   the host's last word is missing
+FAIL      a second fill goes on where the first ended
+FAIL      the host's bits come in from the wrong end
+UNKNOWN   a recording after a full fill starts out as wrapped
+UNKNOWN   a read right after a full fill leaves it marked as full
+FAIL      a read goes on during a fill
+26 of 26 bugs noticed
+
+== replay
+PASS      unchanged design
+FAIL      an entry comes a clock late
+FAIL      the time is not counted from the entry before
+UNKNOWN   long times: every step is a clock too long
+FAIL      the time runs before the trigger
+FAIL      word 255 is played
+FAIL      stops one entry early
+FAIL      goes on after the last entry
+FAIL      stops although it should loop
+FAIL      a second round starts at entry 1
+FAIL      reads the entry that has just played
+FAIL      the header is read again and again
+FAIL      plays before entry 0 is there
+FAIL      all pins are driven
+FAIL      the mask is the wrong half of the header
+FAIL      open drain: a high level still drives
+FAIL      open drain: the value follows the levels
+FAIL      push-pull: only low levels drive
+FAIL      the values go to 0 with the enables
+FAIL      the enables stay on
+FAIL      starts without waiting for the trigger
+FAIL      never starts with a trigger
+FAIL      the wrong edge
+FAIL      the pin is used after one flip-flop
+23 of 23 bugs noticed
+
+== spi_cfg
+PASS      unchanged design
+UNKNOWN   pins still heard after loading
+UNKNOWN   wrong header accepted
+UNKNOWN   end word ignored
+UNKNOWN   wrong end bit
+UNKNOWN   one row too few per frame
+UNKNOWN   rows in the wrong order
+UNKNOWN   strobe opens in the clock the data changes
+UNKNOWN   strobe one clock long
+UNKNOWN   strobe before the last row
+UNKNOWN   strobe goes to the next column
+UNKNOWN   wrong frame bit
+UNKNOWN   LSB first
+FAIL      data taken one clock early
+FAIL      samples the falling edge
+FAIL      CS_n polarity swapped
+UNKNOWN   CS_n high does not restart the word
+UNKNOWN   31-bit words
+UNKNOWN   address word lost
+FAIL      comes out of reset as if loaded
+UNKNOWN   frame count goes wrong after a CS_n pause
+UNKNOWN   second header restarts the loader
+FAIL      asynchronous reset instead of synchronous
+UNKNOWN   done does not wait for the end word
+UNKNOWN   strobe three clocks long
+UNKNOWN   data that looks like a header starts a load
+FAIL      a bit later than its tick
+FAIL      ticks also without CS_n
+UNKNOWN   the fill does not end with CS_n
+UNKNOWN   the wrong word starts a fill
+UNKNOWN   only every second word is written
+UNKNOWN   FAB0FABD as data starts a read
+UNKNOWN   the mode bits are not kept
+UNKNOWN   the first bit of a word moves on at once, during the strobe of the last frame
+UNKNOWN   the last bit of a word stays behind
+UNKNOWN   the copy beside the far columns misses the last bit
+UNKNOWN   the copy is not inverted back
+UNKNOWN   data goes on shifting in the address word
+37 of 37 bugs noticed
+
+== tt_top
+PASS      unchanged design
+UNKNOWN   the raw reset pin gates the outputs again
+FAIL      outputs wait for one flip-flop only: they come back on after a one-edge reset
+FAIL      outputs go off one clock late
+FAIL      outputs on before the bitstream is complete
+FAIL      output enables not gated
+FAIL      pin values gated again: they race with the enables
+FAIL      two pin values swapped
+FAIL      pads not gated
+UNKNOWN   two enables swapped
+FAIL      header flag shown during reset
+UNKNOWN   design's reset released at once
+UNKNOWN   design's reset released after 8 clocks
+FAIL      design not in reset while the chip is unloaded
+UNKNOWN   design's reset follows the wrong pad
+UNKNOWN   user cannot reset the design
+FAIL      two input pads swapped
+UNKNOWN   reset counter keeps its old value
+UNKNOWN   loader reset by the raw pin
+FAIL      loader never reset
+FAIL      clock and data pins swapped
+FAIL      the two rows' data swapped at the fabric
+UNKNOWN   memory sent on the wrong pad
+FAIL      memory sent during reset
+UNKNOWN   a read does not end with CS_n
+UNKNOWN   a read goes on during a load
+UNKNOWN   a read starts although CS_n is already high
+FAIL      records before a design is loaded
+FAIL      recorder reset by the raw pin
+FAIL      recorder listens to the wrong pads
+UNKNOWN   the header asks for the memory too
+UNKNOWN   the read word also starts a load
+UNKNOWN   the player's pins go on before it knows them
+UNKNOWN   the player drives the design's pins
+UNKNOWN   the design still drives the player's pins
+FAIL      the values of both are mixed
+UNKNOWN   a replay also records
+UNKNOWN   the design's memory is also recorded into
+UNKNOWN   the wrong mode replays
+FAIL      a fill goes on in the reset
+UNKNOWN   reads while the host fills
+FAIL      the host fills with the data of another pin
+UNKNOWN   the memory stays with the design after a reset
+UNKNOWN   strobes count while the design is in reset
+UNKNOWN   the player starts before the design
+UNKNOWN   the design never gets its data
+UNKNOWN   the memory's data hides the inputs in every mode
+FAIL      rewind and set are swapped
+FAIL      half of a word is written by the host
+UNKNOWN   the pins open in the clock in which they change hands
+49 of 49 bugs noticed
+
+== uart_rx
+PASS      unchanged design
+FAIL      samples most of a bit too late
+FAIL      receives 7 bits
+FAIL      bits one tick too long
+FAIL      does not wait for the start bit
+FAIL      first bit received is the high one
+FAIL      listens to the wrong pin
+FAIL      high half sent before the low one
+FAIL      the second half repeats the first
+FAIL      three halves for a byte
+FAIL      samples half a bit too early: the start bit is taken for data
+10 of 10 bugs noticed
+
+== uart_tx
+PASS      unchanged design
+FAIL      start bit lasts 4 ticks instead of 8
+FAIL      stop bit is cut to one tick
+FAIL      no start bit: the line stays high
+FAIL      sends 7 data bits
+FAIL      data bits one tick too long
+FAIL      sends the high bit first
+FAIL      line driven low before the first byte
+FAIL      takes a word although none is offered
+FAIL      the shift register moves two bits
+FAIL      the divider is ignored: twice the baud rate
+10 of 10 bugs noticed
