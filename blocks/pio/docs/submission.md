@@ -93,7 +93,7 @@ chip_load.py can_from_sram.hex out.bin --memory --from old.hex       # while old
 1. Start the clock: 50 MHz, `tt.clock_project_PWM(50_000_000)` in Tiny Tapeout's MicroPython.
 2. Hold `rst_n` low for at least one clock edge, with `CS_n` high.
 3. Release `rst_n`, wait at least 3 clocks (60 ns), then pull `CS_n` low. The reset passes two flip-flops, so the loader starts 2 clocks late. MicroPython is slow enough by itself.
-4. Send all bytes of `out.bin` in order, and nothing after them: SPI mode 0, most significant bit first, at most 12.5 MHz. 1,464 bytes, about 1 ms.
+4. Send all bytes of `out.bin` in order, and nothing after them: SPI mode 0, most significant bit first, at most a quarter of the clock (12.5 MHz at 50 MHz). 1,464 bytes, about 1 ms.
 5. `uo_out[0]` goes high after the header. After the last word the design starts: the chip holds its reset for 16 clocks, then `ui_in[0]` controls it. Keep that high.
 6. To change to another design, make its bytes with `--from` and the design that is loaded now (ADR 0041; 4,056 bytes). Then start again at step 2.
 7. Optional for the first load after power-up: `--from` with the new design itself. The fabric's latches start with unknown values, which can form an oscillating loop inside; this file ends that partway instead of at the last word. No pin is driven either way.
@@ -111,10 +111,10 @@ chip_load.py can_from_sram.hex out.bin --memory --from old.hex       # while old
 
 Keep the clock running. Before reading or filling, hold `rst_n` low for at least one rising clock edge with `CS_n` high, release it and wait at least 3 clocks. While `rst_n` is low the loader hears nothing.
 
-- **Read it:** pull `CS_n` low and send `FAB0FABD`, SPI mode 0, first bit first. Keep `CS_n` low for another 4,096 `SCK` cycles and take `uo_out[1]` at each rising edge. Then raise `CS_n`. This works after any of the three uses. `snapshot.py` decodes a recording.
-- **Fill it:** pull `CS_n` low, send `FAB0FABE` and 512 bytes, then raise `CS_n`. The bitstream follows, with no reset between.
+- **Read it, `SCK` at most an eighth of the clock (6.25 MHz at 50 MHz):** pull `CS_n` low and send `FAB0FABD`, SPI mode 0, first bit first. Keep `CS_n` low for another 4,096 `SCK` cycles and take `uo_out[1]` at each rising edge. Then raise `CS_n`. This works after any of the three uses. `snapshot.py` decodes a recording. A faster read can return wrong bits that look like a shorter recording ([why](integration/fabulous_2_3/README.md#recorder)); the memory keeps the right ones.
+- **Fill it, `SCK` at most a quarter of the clock:** pull `CS_n` low, send `FAB0FABE` and 512 bytes, then raise `CS_n`. The bitstream follows, with no reset between.
 - **Choose its use** with `chip_load.py`, which puts it in the bitstream's end word, the first address word with bit 20 set (word 366 of a plain load): bits 10 and 9 are the mode, 18 to 11 its options, 8 to 0 the recorder's settings and the trigger. `settings()`, `replay_settings()` and `memory_settings()` in `snapshot.py` make them. All 0 records without a trigger. Details: [ADR 0043](../../../docs/adr/0043-one-memory-three-uses.md).
-- **Record, change, replay:** record with any design, read the memory, and let `blocks/pio/sw/bus_trace.py` invert one bit (`flip`; with `--select` for the chip select, bits count from the first one of that device) or move one edge (`move`). Fill the memory with its output and load a bitstream with `chip_load.py --replay`. In simulation an SPI target then reads one bit differently, and a UART receiver shows by how much an edge may move (`test_perturb.py`).
+- **Record, change, replay:** record with any design, read the memory, and let `blocks/pio/sw/bus_trace.py` invert one bit (`flip`; with `--select` for the chip select, bits count from the first one of that device) or move one edge (`move`). `copy` replays it unchanged; do not fill the memory with the recording itself, its last word would choose the pins. Fill the memory with its output and load a bitstream with `chip_load.py --replay`. In simulation an SPI target then reads one bit differently, and a UART receiver shows by how much an edge may move (`test_perturb.py`).
 - **Look at a recording:** `bus_trace.py vcd` writes a file for sigrok or PulseView. [Samples](traces/README.md), and what sigrok reads in them.
 - **CAN frames:** `can_image()` in `blocks/pio/sw/can_slots.py`, then `can_from_sram` with `chip_load.py --memory`.
 
@@ -130,9 +130,9 @@ Keep the clock running. Before reading or filling, hold `rst_n` low for at least
 | Recorder | proven: order, freeze, one entry per change | proven, 26 of 26 |
 | Replay, and memory for a design | proven: every entry, wait and address | proven, 23 of 23 and 21 of 21 |
 | PIO UART | proven against OpenTitan's receiver and transmitter, any data, any gap | proven, 20 of 20 |
-| Whole chip, RTL | 49 tests, each alone, 3 random seeds: bitstreams loaded through the pins; UART, SPI, I2C and CAN partners from published packages | 147 of 147 |
-| Whole chip, after layout | the same tests and seeds on the netlist, zero delay, unknown start values | 147 of 147 |
-| Pads | the same tests on RTL with 10 ns from output to input, 1 seed | 49 of 49 |
+| Whole chip, RTL | 50 tests, each alone, 3 random seeds: bitstreams loaded through the pins; UART, SPI, I2C and CAN partners from published packages | 150 of 150 |
+| Whole chip, after layout | the same tests and seeds on the netlist, zero delay, unknown start values | 150 of 150 |
+| Pads | the same tests on RTL with 10 ns from output to input of the PIO pins, 1 seed | 50 of 50 |
 | Swapping designs | all 121 pairs of our eleven designs, with the safe order; and a proof that the fabric cannot invert a signal while its tables are off | 121 of 121, proven |
 | Layout | Tiny Tapeout's build and precheck, run locally and on GitHub with the same layout as result; power traced in the GDS, supply drop, current density | clean, 10 of 10, 10.7 mV, at most 87% of the limit |
 

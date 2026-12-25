@@ -6,7 +6,7 @@ import random
 from itertools import pairwise
 
 import cocotb
-from cocotb.triggers import FallingEdge, RisingEdge
+from cocotb.triggers import FallingEdge, RisingEdge, Timer
 from cocotbext.uart import UartSink, UartSource
 from snapshot import (
     RING,
@@ -18,7 +18,7 @@ from snapshot import (
     settings,
 )
 from test_chip import FAST
-from test_snapshot import FILL, SnapshotTB, spi_bytes
+from test_snapshot import FILL, READ, SnapshotTB, spi_bytes
 
 HEADER = 0xFAB0_FAB1
 
@@ -33,6 +33,27 @@ class MemoryTB(SnapshotTB):
             out.append((int(self.dut.uio_oe.value), int(self.dut.uio_out.value)))
             await FallingEdge(self.clk)
         return out
+
+    async def host_read(
+        self, sck_ns: int, phase_ns: float, delay_ns: int, bits: int = 4096
+    ) -> bytes:
+        """FAB0FABD from a host with its own clock: SCK rises at the chip ``phase_ns`` after a system
+        clock edge. The host samples as it raises SCK, so it sees uo_out[1] as it was ``delay_ns``
+        before: the pads and wires both ways, the chip's output delay and the host's setup time."""
+        await RisingEdge(self.clk)
+        await Timer(round((phase_ns + 20) * 1000), "ps")
+        got = []
+        for i in range(32 + bits):
+            data = self.PADS | (self.MOSI if i < 32 and READ >> (31 - i) & 1 else 0)
+            self.dut.ui_in.value = data
+            await Timer(sck_ns // 2 - delay_ns, "ns")
+            got.append(int(self.dut.uo_out.value[1]))
+            await Timer(delay_ns, "ns")
+            self.dut.ui_in.value = data | self.SCK
+            await Timer(sck_ns // 2, "ns")
+        self.dut.ui_in.value = self.PADS | self.CS_N
+        await self.clocks(8)
+        return int("".join(map(str, got[32:])), 2).to_bytes(bits // 8, "big")
 
 
 def played(changes: list[tuple[int, int]]) -> list[int]:
@@ -71,6 +92,39 @@ async def first_bit_at_full_speed(dut):
         await tb.fill(image)
         for _ in range(2):  # the second time the output holds the last word
             assert await tb.read(half=2) == image
+
+
+@cocotb.test()
+async def read_with_pads_and_a_host_of_its_own(dut):
+    """SCK = clk/8, the rate in the guide, gives every bit at any phase, with 70 ns of pads and wires.
+
+    The first bit of a word is at the pin 3 to 4 clocks after the SCK edge before it. At clk/4 the host
+    samples 4 clocks after that edge, so any delay can give it the bit of the word before."""
+    tb = MemoryTB(dut)
+    await tb.begin()
+    image = bytes.fromhex("aaaa5555") * 128  # the first bit changes with every word
+    await tb.fill(image)
+    phases = [i + 0.5 for i in range(20)]
+    for phase in phases:
+        assert await tb.host_read(160, phase, 70, bits=64) == image[:8], phase
+    wrong = [p for p in phases if await tb.host_read(80, p, 20, bits=64) != image[:8]]
+    assert wrong == phases, "clk/4 works with 20 ns of delay: the guide can allow it"
+
+    # A recording of 149 entries. With the first bit of its last word wrong it passes as one of 21.
+    await tb.fill(bytes(512))
+    await tb.load("uart_listener", settings())
+    await tb.clocks(20)
+    for i in range(148):
+        dut.ext0.value = i & 1
+        await tb.clocks(10)
+    await tb.stop()
+    dump = await tb.read()
+    snapshot = decode(dump)
+    assert len(snapshot.entries) == 149 and dump[510] & 0x80
+    for phase in random.sample(phases, 2):
+        assert await tb.host_read(160, phase, 70) == dump
+    short = decode(await tb.host_read(80, 1, 10))
+    assert short.entries == snapshot.entries[:21], "clk/4 works with 10 ns of delay"
 
 
 @cocotb.test()

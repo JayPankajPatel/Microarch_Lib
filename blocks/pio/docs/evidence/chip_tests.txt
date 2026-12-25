@@ -1,5 +1,5 @@
-2026-12-24T20:27:50-08:00
-library 7e826375b3519a9beac4572c7fa1e437c34ebcc0 dirty=0
+2026-12-24T22:14:06-08:00
+library 1b11b01e84895215cb60d61eb96bf292e514544c, with the changes of the commit after it
 netlist d13f407656efe4d3c636c9acb977574b6834b7f83e8ce7a481a9c955099906d7  -
 seeds 101 102 103, pads seed 101
 742b6c9db13c7a29dac10c90fa06bc3791d961b74a80fe09d858143bdd4cccbc  can_from_sram.hex
@@ -14,10 +14,10 @@ e8f6a5cc9609d23c995524d16e61d152249604f860428aa94d39f929f212af21  uart_memo.hex
 a755559ef79fe7cedf247bc5c32de0bed12bf0ffe9d9d40c3c1bee05afa15531  uart_to_i2c.hex
 96a8d5089b2d61619f253c4e9958cc4eccdd71e906ffd9cc7626b033d3ee481d  uart_to_spi.hex
 
-gl: 147 runs, 147 pass
-rtl: 147 runs, 147 pass
-pads: 49 runs, 49 pass
-2026-12-24T20:41:03-08:00
+gl: 150 runs, 150 pass
+rtl: 150 runs, 150 pass
+pads: 50 runs, 50 pass
+2026-12-24T22:27:41-08:00
 
 == gl
 test_can.bit_rate seed 101: TESTS=1 PASS=1 FAIL=0 SKIP=0
@@ -122,6 +122,9 @@ test_memory.memory_for_the_design seed 103: TESTS=1 PASS=1 FAIL=0 SKIP=0
 test_memory.open_drain_loop seed 101: TESTS=1 PASS=1 FAIL=0 SKIP=0
 test_memory.open_drain_loop seed 102: TESTS=1 PASS=1 FAIL=0 SKIP=0
 test_memory.open_drain_loop seed 103: TESTS=1 PASS=1 FAIL=0 SKIP=0
+test_memory.read_with_pads_and_a_host_of_its_own seed 101: TESTS=1 PASS=1 FAIL=0 SKIP=0
+test_memory.read_with_pads_and_a_host_of_its_own seed 102: TESTS=1 PASS=1 FAIL=0 SKIP=0
+test_memory.read_with_pads_and_a_host_of_its_own seed 103: TESTS=1 PASS=1 FAIL=0 SKIP=0
 test_memory.recorded_then_replayed seed 101: TESTS=1 PASS=1 FAIL=0 SKIP=0
 test_memory.recorded_then_replayed seed 102: TESTS=1 PASS=1 FAIL=0 SKIP=0
 test_memory.recorded_then_replayed seed 103: TESTS=1 PASS=1 FAIL=0 SKIP=0
@@ -271,6 +274,9 @@ test_memory.memory_for_the_design seed 103: TESTS=1 PASS=1 FAIL=0 SKIP=0
 test_memory.open_drain_loop seed 101: TESTS=1 PASS=1 FAIL=0 SKIP=0
 test_memory.open_drain_loop seed 102: TESTS=1 PASS=1 FAIL=0 SKIP=0
 test_memory.open_drain_loop seed 103: TESTS=1 PASS=1 FAIL=0 SKIP=0
+test_memory.read_with_pads_and_a_host_of_its_own seed 101: TESTS=1 PASS=1 FAIL=0 SKIP=0
+test_memory.read_with_pads_and_a_host_of_its_own seed 102: TESTS=1 PASS=1 FAIL=0 SKIP=0
+test_memory.read_with_pads_and_a_host_of_its_own seed 103: TESTS=1 PASS=1 FAIL=0 SKIP=0
 test_memory.recorded_then_replayed seed 101: TESTS=1 PASS=1 FAIL=0 SKIP=0
 test_memory.recorded_then_replayed seed 102: TESTS=1 PASS=1 FAIL=0 SKIP=0
 test_memory.recorded_then_replayed seed 103: TESTS=1 PASS=1 FAIL=0 SKIP=0
@@ -352,6 +358,7 @@ test_memory.first_bit_at_full_speed seed 101: TESTS=1 PASS=1 FAIL=0 SKIP=0
 test_memory.first_wait_and_loop seed 101: TESTS=1 PASS=1 FAIL=0 SKIP=0
 test_memory.memory_for_the_design seed 101: TESTS=1 PASS=1 FAIL=0 SKIP=0
 test_memory.open_drain_loop seed 101: TESTS=1 PASS=1 FAIL=0 SKIP=0
+test_memory.read_with_pads_and_a_host_of_its_own seed 101: TESTS=1 PASS=1 FAIL=0 SKIP=0
 test_memory.recorded_then_replayed seed 101: TESTS=1 PASS=1 FAIL=0 SKIP=0
 test_memory.triggered_by_a_pin seed 101: TESTS=1 PASS=1 FAIL=0 SKIP=0
 test_perturb.one_spi_bit seed 101: TESTS=1 PASS=1 FAIL=0 SKIP=0
@@ -368,7 +375,7 @@ test_three.all_at_once seed 101: TESTS=1 PASS=1 FAIL=0 SKIP=0
 test_three.baud_tolerance seed 101: TESTS=1 PASS=1 FAIL=0 SKIP=0
 test_three.one_bus_dead seed 101: TESTS=1 PASS=1 FAIL=0 SKIP=0
 
-== can_1mbit
+== can_1mbit (run on 7e82637)
 any_slot_in_any_order seed 101: TESTS=1 PASS=1 FAIL=0 SKIP=0
 any_slot_in_any_order seed 102: TESTS=1 PASS=1 FAIL=0 SKIP=0
 bit_rate seed 101: TESTS=1 PASS=1 FAIL=0 SKIP=0

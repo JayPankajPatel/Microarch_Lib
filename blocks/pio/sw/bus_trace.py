@@ -5,10 +5,12 @@ of the 8 pins). ``snapshot.replay_image`` turns a trace, changed or not, into me
 replay. Waits up to 31 clocks are exact in a recording, longer ones are short by up to 1/17.
 
     bus_trace.py vcd dump.bin spi.vcd --names SCK MOSI MISO CS_n
+    bus_trace.py copy dump.bin image.bin --pins 0 1 3
     bus_trace.py flip dump.bin image.bin --clock 0 --data 1 --select 3 --bit 12 --pins 0 1 3
     bus_trace.py move dump.bin image.bin --pin 0 --edge 5 --by -3 --pins 0
 
-dump.bin is what FAB0FABD reads, image.bin is for FAB0FABE. PulseView and sigrok-cli open the VCD.
+dump.bin is what FAB0FABD reads, image.bin is for FAB0FABE. Do not replay a dump itself: its last word
+is the recorder's and would choose the pins. PulseView and sigrok-cli open the VCD.
 """
 
 from __future__ import annotations
@@ -126,9 +128,10 @@ def main(argv: Sequence[str] | None = None) -> None:
         "--names", nargs="+", required=True, help="pin 0 first, - leaves one out"
     )
     export.add_argument("--clock-ns", type=int, default=20)
+    copy = commands.add_parser("copy", help="replay it without a change")
     flip = commands.add_parser("flip", help="invert one bit of a clocked bus")
     move = commands.add_parser("move", help="move one edge")
-    for command in (flip, move):
+    for command in (copy, flip, move):
         command.add_argument("dump", type=Path)
         command.add_argument("out", type=Path, help="memory content for a replay")
         command.add_argument(
@@ -154,6 +157,17 @@ def main(argv: Sequence[str] | None = None) -> None:
     args = top.parse_args(argv)
     if args.command == "vcd" and len(args.names) > len(PINS):
         top.error(f"--names has {len(args.names)} names, there are {len(PINS)} pins")
+    if args.command == "vcd":
+        named = [name for name in args.names if name != "-"]
+        if len(set(named)) < len(named) or args.clock_ns < 1:
+            top.error("--names must differ, and --clock-ns is at least 1")
+    changed = {"flip": "data", "move": "pin"}.get(args.command)
+    if changed and getattr(args, changed) not in args.pins:
+        top.error(
+            f"--pins does not have --{changed}, so the change would not reach a pin"
+        )
+    if args.command == "flip" and args.clock == args.data:
+        top.error("--clock and --data are the same pin")
 
     changes = decode(args.dump.read_bytes()).changes()
     if args.command == "vcd":
@@ -164,7 +178,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         changes = flip_bit(
             changes, clock=args.clock, data=args.data, n=args.bit, select=args.select
         )
-    else:
+    elif args.command == "move":
         changes = move_edge(changes, pin=args.pin, n=args.edge, by=args.by)
     args.out.write_bytes(
         replay_image(changes, pins=sum(1 << p for p in set(args.pins)))

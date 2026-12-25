@@ -23,14 +23,27 @@ from pathlib import Path
 from safe_reload import END, HEADER, load_masks, read_words, split, swap
 from snapshot import TRIGGERS, memory_settings, replay_settings, settings
 
-ROWS = 2
+ROWS, COLUMNS, FRAMES = 2, 6, 20  # of the chip's fabric
+
+
+def read_design(path: Path) -> list[int]:
+    """The words of a .hex, with every frame of the fabric: one that is missing would keep its old bits."""
+    words = read_words(path)
+    frames = split(words, ROWS)[1]
+    want = {(column, n) for column in range(COLUMNS) for n in range(FRAMES)}
+    if set(frames) != want:
+        raise ValueError(
+            f"{path} has {len(want & set(frames))} of {len(want)} frames, "
+            f"{len(set(frames) - want)} others"
+        )
+    return words
 
 
 def load_words(new: Path, choice: int = 0, old: Path | None = None) -> list[int]:
     """The words to send, with ``choice`` (from snapshot.py's settings functions) in the end word."""
-    words = read_words(new)
+    words = read_design(new)
     if old is not None:
-        words = swap(load_masks(), read_words(old), words)
+        words = swap(load_masks(), read_design(old), words)
     head, _, end = split(words, ROWS)
     if end != END or not 0 <= choice < 1 << 19:
         raise ValueError(f"end word {end:08x}, settings {choice:x}")
@@ -85,6 +98,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         top.error("--trigger does not go with --memory")
     if (args.falling or args.post is not None) and not args.trigger:
         top.error("--falling and --post need --trigger")
+    if args.falling and args.trigger == "fabric":
+        top.error("--falling is for a pin: the design's own trigger has no edge")
     if args.memory is not None and not 0 <= args.memory <= 255:
         top.error("--memory starts at a word from 0 to 255")
     if args.memory is not None:

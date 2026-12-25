@@ -113,5 +113,27 @@ def test_values_that_do_not_exist_write_nothing(tmp_path, args, capsys) -> None:
 @pytest.mark.parametrize("trigger", [*(f"pin{i}" for i in range(8)), "fabric"])
 def test_recording_never_plays(tmp_path, trigger) -> None:
     design(tmp_path / "new.hex")
-    for extra in ([], ["--falling"], ["--post", "3"], ["--fabric"]):
+    falling = [["--falling"]] if trigger != "fabric" else []
+    for extra in ([], *falling, ["--post", "3"], ["--fabric"]):
         assert run(tmp_path, "--record", "--trigger", trigger, *extra)[-1] >> 9 & 3 == 0
+
+
+def test_the_designs_own_trigger_has_no_edge(tmp_path) -> None:
+    design(tmp_path / "new.hex")
+    with pytest.raises(SystemExit):
+        run(tmp_path, "--trigger", "fabric", "--falling")
+    assert not (tmp_path / "out.bin").exists()
+
+
+@pytest.mark.parametrize("broken", ["new.hex", "old.hex"])
+def test_every_frame_must_be_there(tmp_path, broken) -> None:
+    """A frame that is not sent keeps the bits of the design before."""
+    for name in ("new.hex", "old.hex"):
+        words = design(tmp_path / name)
+        if name == broken:
+            del words[4 + 3 * 7 : 4 + 3 * 8]
+            raw = b"".join(w.to_bytes(4, "big") for w in words)
+            (tmp_path / name).write_text(raw.hex())
+    with pytest.raises(ValueError, match="119 of 120 frames"):
+        run(tmp_path, "--from", str(tmp_path / "old.hex"))
+    assert not (tmp_path / "out.bin").exists()

@@ -108,6 +108,8 @@ Layout of commit `6825cab` (ADR 0043), same tools and loads as on 2026-12-23. PD
 | Configuration data at the last latch, slow corner | 9.0 ns after the write; the latches close after 60 ns |
 | Chip tests on the netlist after layout, zero delay | 33 tests, each alone, 3 seeds: 99 of 99 |
 
+Setup and hold in this table come from LibreLane, which sees the fabric as a black box. Paths between a loaded design and the chip: ADR 0044.
+
 ## Affected Files
 
 - `blocks/pio/docs/integration/fabulous_2_3/tt_top/`: `spi_cfg.sv`, `gen_top.py` and the top it writes,

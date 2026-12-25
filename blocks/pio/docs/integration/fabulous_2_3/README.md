@@ -185,7 +185,7 @@ add about 10 ns for both, an estimate. At 50 MHz, others need:
 
 | Pins | While loading | After |
 |---|---|---|
-| `ui_in[5]`, `[6]`, `[7]` | `CS_n`, `SCK` (at most clk/4), `MOSI` | general pads in |
+| `ui_in[5]`, `[6]`, `[7]` | `CS_n`, `SCK` (at most clk/4; clk/8 to read the memory), `MOSI` | general pads in |
 | `ui_in[4:1]` | unused | general pads in |
 | `ui_in[0]` | unused | general pad in, and the design's `rst_n`: the chip holds it low until 16 clocks after loading (ADR 0033) |
 | `uo_out` | 0; bit 0 goes high once the header is seen, bit 1 sends the recording during a read | general pads out |
@@ -228,11 +228,11 @@ A reset keeps the old configuration in the fabric's latches, so a second design 
 
 Run the chip at **50 MHz** (ADR 0042): `tt.clock_project_PWM(50_000_000)` on the demo board, an exact half of a 100 MHz system clock. Do not use 60 MHz: nine of the eleven designs do not meet it in the slow corner.
 
-The competition's FAQ estimates 10 ns for the round trip through mux and pads. `tt_tb.v` can add such a delay (`PAD_NS`, and `PAD_NS_HIGH` for pins 4 to 7). On RTL, output to input:
+The competition's FAQ estimates 10 ns for the round trip through mux and pads. `tt_tb.v` can add such a delay (`PAD_NS`, and `PAD_NS_HIGH` for pins 4 to 7) to the PIO pins. The loader's pins and `uo_out` are not in it; reading the memory has its own test, below. On RTL, output to input:
 
 | Path | Works up to | Fails at |
 |---|---|---|
-| all chip tests, every pin | 10 ns (49 of 49 tests, each alone) | |
+| all chip tests, all PIO pins | 10 ns (50 of 50 tests, each alone) | |
 | SPI at clk/8 (6.25 MHz): chip, pads and the SPI device's own delay together | 40 ns | 41 ns |
 | CAN 500 kbit/s: RXD against TXD | 1,550 ns | 1,600 ns |
 | CAN 1 Mbit/s at 40 MHz: RXD against TXD | 750 ns, not tried further | |
@@ -244,7 +244,8 @@ So with 10 ns in the pads and 4 ns from the flip-flop to the pin (slow corner), 
 A recorder with 512 bytes of memory watches the PIO pins while a design runs (ADR 0039, `blocks/pio/rtl/recorder.sv`). It keeps the last 255 entries, or freezes around a trigger.
 
 - Settings are bits 8 to 0 of the bitstream's last word; `settings()` in `blocks/pio/sw/snapshot.py` makes them. 0 records the pins without a trigger.
-- To read: reset the chip, release `rst_n` and wait 3 clocks (the loader hears nothing while it is low), then send FAB0FABD on the loader's pins and keep clocking, `SCK` up to clk/4. `uo_out[1]` gives 4096 bits, the first one before the first extra rising edge of `SCK`. `CS_n` high ends the read. `snapshot.py` decodes them.
+- To read: reset the chip, release `rst_n` and wait 3 clocks (the loader hears nothing while it is low), then send FAB0FABD on the loader's pins and keep clocking, `SCK` at most clk/8 (6.25 MHz). `uo_out[1]` gives 4096 bits, the first one before the first extra rising edge of `SCK`. `CS_n` high ends the read. `snapshot.py` decodes them.
+- **Why not faster:** the loader takes commands, data and bitstreams at clk/4, but the first bit of each 16-bit word comes out 3 to 4 clocks (60 to 80 ns) after the `SCK` edge before it. At clk/4 the host samples after 80 ns, so nothing is left for pads, wires and the host's setup time. It then gets the first bit of the word before, and `snapshot.py` cannot always tell: a recording of 149 entries read back as a valid one of 21. The memory itself is intact, so read it again slowly. clk/8 leaves 80 ns. The test `read_with_pads_and_a_host_of_its_own` covers both rates, at 20 phases between `SCK` and the clock, with 70 ns of delay at clk/8. Not measured on a board.
 - With bit 0 set, the loaded design sends 4 bits at a time instead: `uo_out[3:0]` data, `[4]` strobe, `[5]` trigger. `bridges/uart_listener.v` is the example: it raises the trigger with the first byte and records up to 510 bytes of a UART line.
 
 #### Replay, and memory for a design
@@ -255,7 +256,7 @@ Bits 10 and 9 of the bitstream's last word give the same memory to a player or t
 - **Replay** (`replay_settings()`, `replay_image()` in `snapshot.py`): plays `(wait, levels)` on the PIO pins you choose, exact to the clock, once or in a loop, at once or after a trigger. `open_drain=True` is for I2C. The other pins stay with the loaded design, and any bitstream will do if it has nothing to say.
     - The first wait must fit one entry: any time up to 32 clocks, then every 2nd up to 64, every 4th up to 128 and so on. `replay_image()` refuses others. A recording always fits. In a loop, the rest of a longer pause goes at the end, as an entry that repeats the last levels.
     - Reset only after the end if a partial edge matters: see "A reset aborts traffic" above.
-- **To change a recording and play it:** `blocks/pio/sw/bus_trace.py` inverts one bit of a clocked bus (`flip`) or moves one edge (`move`), and writes the memory content for the replay. From Python: `decode(dump).changes()`, `flip_bit()` or `move_edge()`, `replay_image(changes, pins)`. Give `flip` the chip select (`--select`): then bits count from the first one of that device, and nothing changes outside its bursts. `test_perturb.py` does both through the chip's pins.
+- **To change a recording and play it:** `blocks/pio/sw/bus_trace.py` inverts one bit of a clocked bus (`flip`) or moves one edge (`move`), and writes the memory content for the replay. `copy` does so without a change. A dump itself is no replay: its last word is the recorder's, and the player would take it for the pins to drive. From Python: `decode(dump).changes()`, `flip_bit()` or `move_edge()`, `replay_image(changes, pins)`. Give `flip` the chip select (`--select`): then bits count from the first one of that device, and nothing changes outside its bursts. `test_perturb.py` does both through the chip's pins.
 - **To look at it:** `bus_trace.py vcd` exports a recording for sigrok or PulseView. [Samples](../../traces/README.md) with what sigrok reads in them.
 - **For a design** (`memory_settings(start)`): 4 bits at a time through the pads. `uo_out[3:0]` data, `[4]` write, `[5]` next, `[6]` set address, `[7]` rewind; the bits arrive on pads in 4 to 1, 4 clock edges after a strobe. `bridges/uart_memo.v` is the example.
 - `FAB0FABD` reads the memory back after any of this.

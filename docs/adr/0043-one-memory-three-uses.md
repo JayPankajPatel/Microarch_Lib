@@ -168,6 +168,7 @@ paper: counters built as shift registers with feedback (LFSR). They save speed, 
 
 - **Reading at `SCK` = clk/4 gave a wrong first bit.** The memory's data came a clock too late, and the bit was what its output still held. The
   layout before this record has it too. Now the recorder reads word 0 ahead while nothing records (`first_bit_at_full_speed`).
+  Later: that test has no pads in it. A real host reads at clk/8 at most ([why](../../blocks/pio/docs/integration/fabulous_2_3/README.md#recorder)).
 - **Five of the bridges kept data in registers without a reset.** On the netlist their first byte could be unknown. Now all have one, on the
   flip-flops' reset pins, and their bitstreams are new.
 - The netlist tests had not shown it, because they ran one after the other in one simulation. Each now runs alone.

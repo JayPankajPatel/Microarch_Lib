@@ -4,6 +4,7 @@ import pytest
 from snapshot import (
     RING,
     clocks,
+    decode,
     memory_settings,
     replay_image,
     replay_settings,
@@ -130,3 +131,25 @@ def test_image_has_8_pins(changes: list[tuple[int, int]], pins: int) -> None:
     """A ninth level bit would land in the time code."""
     with pytest.raises(ValueError, match="8 pins"):
         replay_image(changes, pins)
+
+
+@pytest.mark.parametrize(
+    "header",
+    [0x0521, 0x0505, 0x0509, 0xFF01, 0x0500, 0x0502],
+    ids=[
+        "frozen, no trigger",
+        "1 nibble, pins",
+        "2 nibbles, pins",
+        "past the ring",
+        "0",
+        "2",
+    ],
+)
+def test_memory_that_is_no_recording(header: int) -> None:
+    """Reading works after a replay too. The recorder never writes such a header."""
+    ring = bytes(2 * RING)
+    assert len(decode(ring + (0x0501).to_bytes(2, "big")).entries) == 5
+    with pytest.raises(ValueError, match="no snapshot"):
+        decode(ring + header.to_bytes(2, "big"))
+    with pytest.raises(ValueError, match="511 bytes"):
+        decode(bytes(511))

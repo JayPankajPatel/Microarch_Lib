@@ -120,19 +120,23 @@ class Snapshot:
 
 
 def decode(dump: bytes) -> Snapshot:
-    assert len(dump) == 512, f"{len(dump)} bytes"
+    if len(dump) != 512:
+        raise ValueError(f"{len(dump)} bytes, the memory has 512")
     words = [int.from_bytes(dump[i : i + 2], "big") for i in range(0, 512, 2)]
     header = words.pop()
-    if header & 3 != 1:
-        raise ValueError(f"no snapshot in memory (header {header:04x})")
     pointer = header >> 8
+    fabric, triggered, frozen = header >> 4 & 1, header >> 6 & 1, header >> 5 & 1
+    # What a replay or a design leaves there can still look like a recording, but not with these.
+    impossible = (frozen and not triggered) or (header >> 2 & 3 and not fabric)
+    if header & 3 != 1 or pointer >= RING or impossible:
+        raise ValueError(f"no snapshot in memory (header {header:04x})")
     entries = words[:pointer]
     if header >> 7 & 1:
         entries = words[pointer:] + entries
     return Snapshot(
-        fabric=bool(header >> 4 & 1),
-        triggered=bool(header >> 6 & 1),
-        frozen=bool(header >> 5 & 1),
+        fabric=bool(fabric),
+        triggered=bool(triggered),
+        frozen=bool(frozen),
         lost_nibbles=header >> 2 & 3,
         entries=entries,
     )

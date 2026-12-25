@@ -12,3 +12,17 @@ uart_listener       9.12       12.08    10.92*    8.53    12.08   82.8
 uart_memo          18.59       19.00     10.88   16.50    19.00   52.6
 uart_to_i2c        16.27       5.74*    17.57*   16.93    16.93   59.1
 uart_to_spi        17.30       5.73*    18.17*   17.54    17.54   57.0
+
+Hold, fast corner (1.32 V, -40 C), ns to spare between the design and the chip (pad_sta.tcl); no path misses
+
+can_from_sram      0.151
+i2c_to_spi         0.150
+i2c_to_uart        0.151
+spi_fault          1.189
+spi_to_can         0.150
+spi_to_uart        0.151
+three_protocols    0.151
+uart_listener      1.901
+uart_memo          0.150
+uart_to_i2c        0.151
+uart_to_spi        0.150

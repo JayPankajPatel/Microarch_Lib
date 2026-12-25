@@ -2,7 +2,7 @@
 
 For the claims in the [submission guide](../submission.md). Everything is simulation, proof or analysis of the layout; there is no silicon yet.
 
-- **Library** is this repository. The chip tests below ran on commit `7e82637`; later commits change documents and host scripts only (`draw.py`, `check_mutants.py`, and `snapshot.py`, `chip_load.py` and `bus_trace.py`, which now refuse values out of range and give the same output for all others).
+- **Library** is this repository. The chip tests below ran on commit `1b11b01` with the changes of the commit after it: the read test and stricter host tools. CAN at 1 Mbit/s ran on `7e82637`; the design and its tests are the same.
 - **Build** is the Tiny Tapeout build of the submission repository, commit `949af75`, GitHub run 51715807276. That repository is private for now.
 - **Layout** is the signed-off one: netlist SHA-256 `d13f4076…`, `eFPGA.gds` `febac62a…`. The Build made the same netlist, and the same GDS except for the dates inside.
 
@@ -23,9 +23,10 @@ For the claims in the [submission guide](../submission.md). Everything is simula
 
 | Claim | Evidence | Repeat it |
 |---|---|---|
-| Whole chip, RTL: 147 of 147 | [chip_tests.txt](chip_tests.txt), `rtl`. One run, 49 tests, seeds 101 to 103 | `tt_top/cocotb/` |
-| Whole chip, netlist after layout: 147 of 147 | the same, `gl`. Zero delay, unknown start values. Also 49 of 49 in the Build | `tt_top/cocotb/each_alone.sh` |
-| 10 ns in the pads: 49 of 49 | the same, `pads`. One seed | `PAD_NS` |
+| Whole chip, RTL: 150 of 150 | [chip_tests.txt](chip_tests.txt), `rtl`. One run, 50 tests, seeds 101 to 103 | `tt_top/cocotb/` |
+| Whole chip, netlist after layout: 150 of 150 | the same, `gl`. Zero delay, unknown start values. The Build ran the 49 that existed then | `tt_top/cocotb/each_alone.sh` |
+| 10 ns in the pads of the PIO pins: 50 of 50 | the same, `pads`. One seed | `PAD_NS` |
+| Reading the memory at 6.25 MHz, with 70 ns for the chip's output, pads and wires | `test_memory.read_with_pads_and_a_host_of_its_own` in the same file | `COCOTB_TEST_MODULES=test_memory` |
 | PIO in lockstep with its model: 9 of 9, on RTL and on the Yosys netlist | `run-regression` | `pixi run run-regression` |
 | Proofs of loader, chip, recorder, replay, memory and UART | `run-formal`, 31 runs in 10 files, other blocks of the library included | `pixi run run-formal` |
 | Planted bugs noticed: 37, 49, 26, 23, 21 and 20 | [planted_bugs.txt](planted_bugs.txt) | `scripts/check_mutants.py <proof>.sby <task>` |
@@ -39,12 +40,13 @@ For the claims in the [submission guide](../submission.md). Everything is simula
 | Claim | Evidence | Repeat it |
 |---|---|---|
 | Tiny Tapeout's precheck: 10 of 10 | Build, job `precheck` | `tt_top/harden.sh` |
-| Routing, antenna and LVS: 0 errors. Setup and hold: 0 violations | Build, `metrics.json`. It sees the fabric as a black box; ADR 0032 has the timing with the real tiles | the same |
+| Routing, antenna and LVS: 0 errors. Setup and hold: 0 violations | Build, `metrics.json`. For timing it sees the fabric as a black box, so 5.77 ns of setup and 0.10 ns of hold in ADR 0032 are the loader's and the recorder's only | the same |
+| Hold with the real tiles and a design loaded: 0 violations, at least 0.150 ns | [design_speed.txt](design_speed.txt), all eleven designs, fast corner | `timing/pad_sta.tcl` |
 | Supply drop 10.7 mV, current at most 87% of the limit, power traced in the GDS | [power.txt](power.txt), ADR 0032 | `tt_top/signoff/` |
 
 ## Not shown by any of this
 
-- Silicon, a real board, a real bus.
+- Silicon, a real board, a real bus. That includes the read rate: no delay was measured.
 - Simulation with gate delays; supply drop that changes with time.
 - The fabric on the Kintex card: built, never run.
 - The blind draw (#39): the [rules](../blind_draw/README.md) are fixed, there are no results yet.

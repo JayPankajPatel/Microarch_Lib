@@ -271,11 +271,15 @@ def test_move_edge_wants_real_pins_and_edges(wrong) -> None:
         bus_trace.move_edge(spi_burst(b"\x5a"), **(good | wrong))
 
 
+def recording(changes: list[tuple[int, int]]) -> bytes:
+    image = bytearray(replay_image(changes, pins=0xFF))
+    image[510:] = bytes([image[511] + 1, 1])  # the recorder's header
+    return bytes(image)
+
+
 def test_command_line_refuses_pins_that_do_not_exist(tmp_path) -> None:
     dump, out = tmp_path / "dump.bin", tmp_path / "out"
-    image = bytearray(replay_image(spi_burst(b"\x5a"), pins=0xFF))
-    image[510:] = bytes([image[511] + 1, 1])  # the recorder's header
-    dump.write_bytes(image)
+    dump.write_bytes(recording(spi_burst(b"\x5a")))
     flip = ["flip", str(dump), str(out), "--clock", "0", "--data", "1", "--bit", "0"]
     bus_trace.main([*flip, "--pins", "0", "1"])
     out.unlink()
@@ -287,3 +291,31 @@ def test_command_line_refuses_pins_that_do_not_exist(tmp_path) -> None:
         with pytest.raises(SystemExit):
             bus_trace.main(args)
         assert not out.exists()
+
+
+def test_copy_makes_a_replay_without_a_change(tmp_path) -> None:
+    """The recording itself is no replay: its last word would be read as pins and length."""
+    dump, out = tmp_path / "dump.bin", tmp_path / "out"
+    burst = spi_burst(b"\x5a")
+    dump.write_bytes(recording(burst))
+    bus_trace.main(["copy", str(dump), str(out), "--pins", "0", "1", "3"])
+    assert out.read_bytes() == replay_image(burst, pins=0b1011)
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        "flip --clock 0 --data 1 --bit 0 --pins 0 3",  # the change would not reach a pin
+        "move --pin 1 --edge 0 --by 1 --pins 0 3",
+        "flip --clock 0 --data 0 --bit 0 --pins 0",
+        "vcd --names a a",
+        "vcd --names a --clock-ns 0",
+    ],
+)
+def test_command_line_refuses_what_makes_no_sense(tmp_path, args) -> None:
+    dump, out = tmp_path / "dump.bin", tmp_path / "out"
+    dump.write_bytes(recording(spi_burst(b"\x5a")))
+    command, *rest = args.split()
+    with pytest.raises(SystemExit):
+        bus_trace.main([command, str(dump), str(out), *rest])
+    assert not out.exists()
