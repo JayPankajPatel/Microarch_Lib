@@ -34,6 +34,7 @@ def load(name: str, div: int = 0) -> PioModel:
         "i2c_master",
         "can_bit",
         "spi_stream",
+        "spdif_tx",
     ],
 )
 def test_program_fits_depth(name: str) -> None:
@@ -291,3 +292,20 @@ def test_spi_stream_pushes_each_bit_with_its_place() -> None:
     ]
     assert h.rx[: len(expected)] == expected
     assert target.received[:3] == [0x03, 0x00, 0x00]
+
+
+# ---- S/PDIF -------------------------------------------------------------
+@pytest.mark.parametrize("div", [0, 1])
+def test_spdif_tx_shifts_eight_levels_per_word_without_a_gap(div: int) -> None:
+    words = [0b00010111, 0b10101010, 0b01010101, 0b11110000, 0b00000001, 0b11111110]
+    h = Harness(load("spdif_tx", div))
+    h.send(*words)
+    cell = 8 * (div + 1)
+    h.run(cell * 8 * len(words))
+    trace = h.pin_trace(0)
+    want = [w >> i & 1 for w in words for i in range(8) for _ in range(cell)]
+    start = trace.index(
+        1, trace.index(0)
+    )  # pulled up, driven low, then the first level
+    assert trace[start:] == want[: len(trace) - start]
+    assert len(trace) - start > len(want) - cell

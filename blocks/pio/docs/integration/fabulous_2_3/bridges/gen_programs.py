@@ -23,6 +23,7 @@ for name in (
     "i2c_master",
     "can_bit",
     "spi_stream",
+    "spdif_tx",
 ):
     prog = assemble((PIO / "sw/programs" / f"{name}.pio").read_text())
     tag = name.upper()

@@ -1,0 +1,17 @@
+; Eight levels per word without a gap, for S/PDIF. A level is half a bit: 8 ticks, at 48 kHz 163 ns
+; (div = f_clk/(8*6.144 MHz) - 1). Pin 0 = the line.
+; Fabric word: tdata[7:0] = levels, [0] first, needed every 64 ticks without fail. Biphase mark,
+; preambles and parity are the fabric's.
+.out_base 0
+.out_shift right
+        set pindirs, 0b0001             ; low: a pin's level is 0 after the reset
+word:   pull
+        out pins, 1     [7]
+        out pins, 1     [7]
+        out pins, 1     [7]
+        out pins, 1     [7]
+        out pins, 1     [7]
+        out pins, 1     [7]
+        out pins, 1     [7]
+        out pins, 1     [5]             ; and 2 for jmp and pull
+        jmp word

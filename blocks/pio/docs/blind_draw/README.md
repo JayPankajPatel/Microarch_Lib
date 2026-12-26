@@ -52,4 +52,24 @@ The chip plays the side that starts a transfer: controller, host or transmitter.
 
 ## Results
 
-None yet: the draw has not happened.
+Drawn on 2026-12-26 at 12:04 UTC with `draw.py --fetch`, once. Round 35161012 is `bda57493345cf6f7c7a4e81c42cef4143e33c0e4f8fc1854d978f09a0b2e2416`.
+
+| | Protocol | Result | Logic cells of 64 | Clock needed, slow-corner limit | Read by sigrok |
+|---|---|---|---|---|---|
+| 1 | S/PDIF, 24-bit stereo at 48 kHz | **Pass** | 54 | 49.152 MHz, 54 MHz | 407 of 408 subframes, the first one goes to its start |
+| 2 | FlexRay | not started | | | |
+| 3 | DALI | not started | | | |
+| 4 | TLC5620 | not started | | | |
+| 5 | AVR PDI | not started | | | |
+
+### 1. S/PDIF
+
+`bridges/spdif_from_sram.v` plays 64 stereo samples from the chip's memory round and round. One PIO shifts the levels out, the logic cells make the biphase mark code, the preambles, the parity and the channel status, and the other PIO is free.
+
+- **Messages:** a message is a frame, two samples of 24 random bits. Each run sends 204 frames, so the start of the second block is among them. sigrok's preamble, sample, validity, user, status and parity bits are all compared, on RTL and on the netlist after layout, with 3 random seeds each. sigrok only marks the bits, so our test does the parity sum.
+- **Specification:** [EBU Tech 3250](https://tech.ebu.ch/docs/tech/tech3250.pdf) for the code and the preambles, [IS/IEC 60958-3:2003](https://law.resource.org/pub/in/bis/S04/is.iec.60958.3.2003.pdf) for the consumer channel status and the clock.
+- **Bit times:** every edge is on a grid of exactly 8 clocks, so frequency and jitter are those of the board's clock. The standard allows 1000 ppm. By calculation the demo board's RP2350 can make 49.143 MHz, 186 ppm low. That was not tried on a board, and its jitter was not measured.
+- **Answers:** none, the line has one direction.
+- **The check can fail:** five planted bugs (parity, block start, status bit, end of the sound, left and right swapped) are all found.
+- **Not done:** user data, other sampling frequencies or word lengths in the channel status, and sound from another chip.
+- **To repeat:** `bridges/run.sh`, then `tt_top/cocotb/` with `COCOTB_TEST_MODULES=blind_spdif` and `SIGROK` set to sigrok-cli's path.
