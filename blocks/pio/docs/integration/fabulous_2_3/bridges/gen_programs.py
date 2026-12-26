@@ -29,6 +29,9 @@ for name in (
     "dali_rx",
     "tlc5620",
     "avr_pdi",
+    "ethernet_tx",
+    "ethernet_timer",
+    "pin_pair",
 ):
     prog = assemble((PIO / "sw/programs" / f"{name}.pio").read_text())
     tag = name.upper()

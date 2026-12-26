@@ -1,0 +1,12 @@
+; 10BASE-T, one bit per word: 4 ticks, 100 ns at 40 MHz (div = f_clk/40 MHz - 1).
+; Pins: 0 = TD+, 1 = TD-. Both low is no signal.
+; Fabric word: tdata[1:0] = {TD-, TD+} in the first half of the bit, tdata[3:2] in the second, needed every
+; 4 ticks during a frame. Without a word the second half stays.
+.out_base 0
+.out_shift right
+        set pindirs, 0b0011             ; low: a pin's level is 0 after the reset
+        jmp start
+half2:  out pins, 2
+start:  pull
+        out pins, 2
+        jmp half2

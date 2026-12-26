@@ -41,6 +41,9 @@ def load(name: str, div: int = 0) -> PioModel:
         "dali_rx",
         "tlc5620",
         "avr_pdi",
+        "ethernet_tx",
+        "ethernet_timer",
+        "pin_pair",
     ],
 )
 def test_program_fits_depth(name: str) -> None:
@@ -448,3 +451,38 @@ def test_avr_pdi_changes_on_the_falling_edge_and_samples_on_the_rising_one() -> 
     assert [data[i] for i in rises[:5]] == sent
     assert all(i in falls for i in range(1, falls[5]) if data[i] != data[i - 1])
     assert h.rx[:9] == [*sent, 1, 0, 1, 0]
+
+
+# ---- Ethernet -----------------------------------------------------------
+def test_ethernet_tx_sends_two_halves_on_two_pins_every_four_ticks() -> None:
+    words = [
+        0b0110,
+        0b1001,
+        0b1001,
+        0b0110,
+        0b0101,
+        0b0000,
+    ]  # TD+, TD- of one half, then of the other
+    h = Harness(load("ethernet_tx"))
+    h.send(*words)
+    h.run(4 * len(words) + 12)
+    plus, minus = h.pin_trace(0), h.pin_trace(1)
+    low = next(
+        i for i in range(len(plus)) if not plus[i] and not minus[i]
+    )  # driven: both low, no signal
+    start = next(i for i in range(low, len(plus)) if plus[i] or minus[i])
+    want = [w >> half & 3 for w in words for half in (0, 0, 2, 2)]
+    got = [p | m << 1 for p, m in zip(plus, minus, strict=True)][start:]
+    assert got[: len(want)] == want
+    assert set(got[len(want) :]) == {0}  # waits without a signal
+
+
+def test_ethernet_timer_gives_a_beat_at_the_distance_of_link_pulses() -> None:
+    model = load("ethernet_timer")
+    h = Harness(model)
+    h.run(1000)
+    assert model.pin_oe == 0
+    first = len(h.rx)
+    h.run(1300)
+    period = 1300 / (len(h.rx) - first) * 4096 / 40e6
+    assert 8e-3 < period < 24e-3

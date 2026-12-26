@@ -1,0 +1,5 @@
+; A beat every 130 ticks, no pins: 13.3 ms at 40 MHz (div = 4095). 10BASE-T wants a link pulse every 8 to 24 ms.
+again:  set x, 15
+wait:   jmp x-- wait    [7]
+        push
+        jmp again

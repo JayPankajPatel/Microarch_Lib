@@ -1,0 +1,6 @@
+; Two pins, read again and again: a beat every 3 ticks, bits 1:0 = pins 1:0.
+.in_base 0
+.in_shift left
+again:  in pins, 2
+        push
+        jmp again

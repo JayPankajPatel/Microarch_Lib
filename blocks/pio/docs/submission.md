@@ -42,12 +42,16 @@ An FPGA whose fabric has programmable I/O engines (PIOs) as hard blocks, next to
 | `spi_fault` | corrupts one chosen bit of a passing SPI write | 24 (+ 2) | 61 MHz |
 | `uart_memo` | keeps what a UART line says in the chip's memory and says it again on request | 19 (+ 2) | 52 MHz |
 | `can_from_sram` | CAN 2.0A as above, without a memory chip: a UART character sends one of eight frames in the chip's memory | 55 (+ 3) | 53 MHz |
+| `ethernet_from_sram` | 10BASE-T Ethernet, transmit only: whole frames from the chip's memory with checksum and link pulses ([more](integration/fabulous_2_3/README.md#ethernet-whole-frames-at-10-mbits)) | 60 | 64 MHz |
+| `cpu_fuzzer` | fuzzes a processor against a good one and logs where they differ: 12 faults in a RISC-V core, in simulation ([more](integration/fabulous_2_3/cpu_fuzz/README.md)) | 58 | 64 MHz |
 
-SPI modes 1 to 3 have PIO programs too. They are tested on the PIO itself, not in a design on the fabric. The designs run at 50 MHz ([one note on the reset of `spi_to_uart`](integration/fabulous_2_3/README.md#bridges-spi-and-i2c-on-the-fabric)); CAN reaches 1 Mbit/s at 40 MHz with another bitstream. "+" are cells that only supply constants.
+SPI modes 1 to 3 have PIO programs too. They are tested on the PIO itself, not in a design on the fabric. The designs run at 50 MHz, Ethernet at 40 ([one note on the reset of `spi_to_uart`](integration/fabulous_2_3/README.md#bridges-spi-and-i2c-on-the-fabric)); CAN reaches 1 Mbit/s at 40 MHz with another bitstream. "+" are cells that only supply constants.
 
 `spi_fault` shows what a processor is too slow for: the data crosses the chip in 13.1 ns (slow corner, without pads), about half a clock. Flip-flops on the same chip take 40 to 60 ns, a 50 MHz processor at least 100 ns ([how these were found](integration/fabulous_2_3/README.md#changing-a-bit-while-it-passes)).
 
-Not done: receiving CAN, CAN error frames, USB, Ethernet.
+Five more protocols were drawn at random after the chip was finished, and work: [the blind draw](blind_draw/README.md).
+
+Not done: receiving CAN, CAN error frames, USB, receiving Ethernet.
 
 ## Pins
 
@@ -76,6 +80,8 @@ All I/O is 3.3 V on the demo board. Until a bitstream is complete, only the load
 | `spi_fault` | | | in 1 `arm`, 2 SCK, 3 MOSI, 4 CS_n, 5 invert or force low; out 3 MOSI to the target, 4 `hit`, 2 the flip-flops' copy | SPI controller and target, MOSI cut and led through the chip |
 | `uart_memo` | `[0]` UART out, 115,200 baud | `[4]` UART in | in 5 `send`: low records, high sends from the start address; taken by the memory: in 4 to 1 the bits read, out 3 to 0 data, 4 write, 5 next, 7 rewind | none (a USB-UART adapter to test) |
 | `can_from_sram` | `[0]` UART in, 115,200 baud; `[1]` `RTS_n` out: send a character only while it is low; the other two are not used | `[4]` TXD, `[5]` RXD | out 3 a request waits, 6 low during a frame; taken by the memory: in 4 to 1 the bits read, out 3 to 0 and 6 address, 5 next | CAN transceiver with 3.3 V logic; pull-up on `RTS_n`; USB-UART adapter with CTS |
+| `ethernet_from_sram` | not used | `[4]` TD+, `[5]` TD- | taken by the memory: in 4 to 1 the bits read, out 5 next, 7 rewind | 40 MHz clock; line driver, resistors and transformer, never a cable directly |
+| `cpu_fuzzer` | `[0]`, `[1]` the two answers | `[4]` data, `[5]` clock, 12.5 MHz | taken by the memory: in 4 to 1 the bits read, out 3 to 0 data, 4 write, 5 next | both processors behind `fuzz_target.v` |
 
 `uio[3:0]` lists pins 0, 1, 2, 3 in that order, `uio[7:4]` pins 4, 5, 6, 7. Put a resistor in series with a pin that another device might drive as well. No Pmod is required.
 

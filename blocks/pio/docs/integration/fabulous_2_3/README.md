@@ -180,6 +180,26 @@ add about 10 ns for both, an estimate. At 50 MHz, others need:
 - To hit a bit, use SCK up to clk/6 (8 MHz): `hit` settles 40 to 60 ns after the SCK edge before it. Disarmed, up to about 20 MHz passes.
 - `tt_top/cocotb/test_fault.py` checks this on RTL and on the netlist, at random phases to the clock. Those have no gate delays, so its target reads the wire as it was 24 ns before.
 
+### Ethernet: whole frames at 10 Mbit/s
+
+`bridges/ethernet_from_sram.v` sends 10BASE-T frames of 60 to 428 bytes from the chip's memory, with the checksum made on the way (issue #36, a stretch goal of the competition). It only transmits: there is no receiver, so it neither notices a collision nor whether anybody is connected.
+
+| | Used | Of |
+|---|---|---|
+| Logic cells | 60 | 64 |
+| PIO 1, both wires, a bit every 4 clocks | 6 instructions | 16 |
+| PIO 2, a timer of 13.3 ms for link pulses, no pins | 4 instructions | 16 |
+| Memory | 9 half bytes for 4 bytes of a frame | 1,024 |
+| Clock | 40 MHz | 64 MHz in the slow corner |
+
+- **What made it fit:** a mark behind every 4 bytes in the memory says what comes next, so nothing on the chip counts bytes or knows the frame's length. A tile's 8 cells share one enable and one reset. The 32 checksum registers need the same ones and fill 4 tiles exactly; with three other registers on enables of their own the design has 63 cells and no legal placement. An earlier estimate, with counters, was 60 cells at 36 MHz.
+- **Checked on RTL and on the netlist after layout, 3 random seeds each:** an ARP announcement and a UDP packet with link pulses between them, four random frames back to back, and the longest frame. `tt_top/cocotb/stretch_ethernet.py` decodes the pins by the standard's rules and compares the checksum with Python's zlib. tcpdump reads the packets. Seven planted bugs are all found.
+- **Times:** every edge is on the 50 ns grid. A frame ends with 300 ns of high (at least 250 are asked for), back to back there are 125 bits between two frames (96), and link pulses of 100 ns come 13.3 ms after a frame or a pulse (8 to 24 ms, as in [UNH's test suite](https://www.iol.unh.edu/sites/default/files/testsuites/ethernet/CL14_MAU/MAU_Test_Suite_v5.2.pdf)).
+- **Clock:** Ethernet allows 100 ppm. By calculation the demo board's RP2350 makes exactly 40 MHz, 120 MHz divided by 3, so its crystal decides. The one that Raspberry Pi recommends, ABM8-272-T3, is listed with 30 ppm at 25 C and 30 more over temperature. Which one the board has was not checked, and its jitter was not measured.
+- **Extra parts:** a line driver, resistors and a transformer, or a jack with one inside. The standard asks for 2.2 to 2.8 V into 100 ohm, more than 20 mA, which the chip's pads were not checked for. Never connect the pins to a cable directly.
+- **Placement:** of five that were tried on the netlist, two stay unknown for ever (ADR 0044). The one in `run.sh` does not.
+- **Result: GO**, as a transmitter in simulation.
+
 ## Tiny Tapeout top
 
 `tt_top/` puts the 6-column fabric in Tiny Tapeout's 8x4 slot (ADR 0032). Tiny Tapeout supplies the pads; the design ends at 43 pins on the slot's top edge.
