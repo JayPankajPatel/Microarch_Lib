@@ -35,6 +35,7 @@ def load(name: str, div: int = 0) -> PioModel:
         "can_bit",
         "spi_stream",
         "spdif_tx",
+        "flexray_tx",
     ],
 )
 def test_program_fits_depth(name: str) -> None:
@@ -309,3 +310,22 @@ def test_spdif_tx_shifts_eight_levels_per_word_without_a_gap(div: int) -> None:
     )  # pulled up, driven low, then the first level
     assert trace[start:] == want[: len(trace) - start]
     assert len(trace) - start > len(want) - cell
+
+
+# ---- FlexRay ------------------------------------------------------------
+@pytest.mark.parametrize("div", [0, 1])
+def test_flexray_tx_sends_a_bit_and_its_enable_every_four_ticks(div: int) -> None:
+    words = [0b10, 0b01, 0b00, 0b01, 0b11, 0b00, 0b11]
+    h = Harness(load("flexray_tx", div))
+    h.send(*words)
+    cell = 4 * (div + 1)
+    h.run(cell * (len(words) + 4))
+    data, enable = h.pin_trace(0), h.pin_trace(1)
+    # Released or high until the first word: a low TxEN would switch the bus driver on.
+    start = data.index(0)
+    assert all(enable[:start])
+    n = cell * len(words) - cell
+    assert data[start : start + n] == [w & 1 for w in words[:-1] for _ in range(cell)]
+    assert enable[start : start + n] == [
+        w >> 1 for w in words[:-1] for _ in range(cell)
+    ]

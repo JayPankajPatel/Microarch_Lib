@@ -49,4 +49,4 @@ For the claims in the [submission guide](../submission.md). Everything in the ta
 - Silicon, a real board, a real bus. That includes the read rate: no delay was measured.
 - Simulation with gate delays; supply drop that changes with time.
 - The run on the Kintex card (2026-12-25, 13 of 13 tests) shows the logic working on an FPGA. It says nothing about the chip's speed, missing resets or real wiring. Its log is not in this folder yet.
-- The blind draw (#39): the [rules and results](../blind_draw/README.md). S/PDIF, the first of five, passes; the other four are open.
+- The blind draw (#39): the [rules and results](../blind_draw/README.md). S/PDIF and a FlexRay transmitter pass; the other three are open.

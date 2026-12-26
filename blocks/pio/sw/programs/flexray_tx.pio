@@ -1,0 +1,12 @@
+; FlexRay, one bit per word: 4 ticks, 100 ns at 40 MHz (div = f_clk/(4*bitrate) - 1).
+; Pins, to a bus driver: 0 = TxD, 1 = TxEN (low while a frame is on the bus).
+; Fabric word: tdata[0] = bit, tdata[1] = TxEN, needed every 4 ticks without fail. All coding is the fabric's.
+.out_base 0
+.set_base 0
+.set_count 2
+.out_shift right
+        set pins, 0b0011        ; idle (value first: a low TxEN switches the driver on)
+        set pindirs, 0b0011
+bit:    pull
+        out pins, 2     [1]
+        jmp bit

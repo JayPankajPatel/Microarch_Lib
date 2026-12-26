@@ -57,7 +57,7 @@ Drawn on 2026-12-26 at 12:04 UTC with `draw.py --fetch`, once. Round 35161012 is
 | | Protocol | Result | Logic cells of 64 | Clock needed, slow-corner limit | Read by sigrok |
 |---|---|---|---|---|---|
 | 1 | S/PDIF, 24-bit stereo at 48 kHz | **Pass** | 54 | 49.152 MHz, 54 MHz | 407 of 408 subframes, the first one goes to its start |
-| 2 | FlexRay | not started | | | |
+| 2 | FlexRay, 10 Mbit/s, transmitter only | **Pass** | 56 | 40 MHz, 55 MHz | 23 of 23 frames |
 | 3 | DALI | not started | | | |
 | 4 | TLC5620 | not started | | | |
 | 5 | AVR PDI | not started | | | |
@@ -73,3 +73,18 @@ Drawn on 2026-12-26 at 12:04 UTC with `draw.py --fetch`, once. Round 35161012 is
 - **The check can fail:** five planted bugs (parity, block start, status bit, end of the sound, left and right swapped) are all found.
 - **Not done:** user data, other sampling frequencies or word lengths in the channel status, and sound from another chip.
 - **To repeat:** `bridges/run.sh`, then `tt_top/cocotb/` with `COCOTB_TEST_MODULES=blind_spdif` and `SIGROK` set to sigrok-cli's path.
+
+### 2. FlexRay
+
+`bridges/flexray_from_sram.v` sends a list of frames from the chip's memory again and again. One PIO drives TxD and TxEN of a bus driver, the logic cells make the start and end sequences, the frame CRC and the idle time, and the other PIO is free.
+
+**It is a frame transmitter, not a FlexRay node.** A node also receives, joins the cluster's clock and sends each frame in its slot. None of that is here, and we did not try whether it fits.
+
+- **Messages:** a message is a frame with random header fields and payload. Each list has 20, one with the longest payload (254 bytes) and one without any, and the first 3 are sent a second time. Every field that sigrok shows is compared, and it finds both CRCs correct, on RTL and on the netlist after layout, with 3 random seeds each. Our own check adds what sigrok does not see: TxEN, the lengths of the start sequence and of the idle time, and that all edges are on the grid.
+- **Specification:** FlexRay Protocol Specification 2.1 Revision A. Its successor, [ISO 17458-2](https://www.iso.org/standard/59806.html), is not free and we did not compare with it.
+- **Bit times:** every bit is exactly 4 clocks, so 10 Mbit/s needs 40 MHz. The specification allows 1500 ppm. By calculation the demo board can divide 120 MHz by 3; that was not tried on a board.
+- **From the host:** the header CRC, as the specification demands (4.2.8). Also a mark in front of every 2 bytes that says whether more follow. A first version counted the payload on the chip and needed 79 logic cells.
+- **Answers:** none, nobody acknowledges a FlexRay frame.
+- **The check can fail:** six planted bugs (CRC start value, CRC polynomial, fixed bits in the CRC, idle time, TxEN, start sequence) are all found.
+- **Not done:** receiving, slots and synchronization, the trailing sequence of the dynamic segment, channel B.
+- **To repeat:** as above, with `COCOTB_TEST_MODULES=blind_flexray`.
