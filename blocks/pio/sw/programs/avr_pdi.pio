@@ -1,0 +1,22 @@
+; Atmel PDI, a bit per word: 9 ticks, 4 of them with the clock low (div = f_clk/(9*bitrate) - 1; at least
+; 10 kbit/s, or the device turns its interface off).
+; Pins: 0 = PDI_DATA, 1 = PDI_CLK, the device's reset pin.
+; Fabric word: tdata[0] = level, tdata[1] = drive the line. Every bit comes back as a beat, bit 0, as the line
+; was when the clock rose. The next word has to be there 3 ticks later.
+.side_set
+.side_pin 1
+.out_base 0
+.set_base 0
+.in_base 0
+.out_shift right
+.in_shift left
+        set pins, 1             side 1      ; both high (before driving them)
+        set pindirs, 0b0011     side 1
+        set x, 15               side 1      ; 64 ticks: PDI_DATA high for longer than the device's reset
+on:     jmp x-- on              side 1 [3]  ; pulse (1 us), and the clock's start within 100 us of that
+bit:    pull                    side 1
+        out pins, 1             side 0 [1]  ; the falling edge: data changes
+        out pindirs, 1          side 0 [1]
+        in pins, 1              side 1      ; the rising edge
+        push                    side 1
+        jmp bit                 side 1 [1]

@@ -58,9 +58,9 @@ Drawn on 2026-12-26 at 12:04 UTC with `draw.py --fetch`, once. Round 35161012 is
 |---|---|---|---|---|---|
 | 1 | S/PDIF, 24-bit stereo at 48 kHz | **Pass** | 54 | 49.152 MHz, 54 MHz | 407 of 408 subframes, the first one goes to its start |
 | 2 | FlexRay, 10 Mbit/s, transmitter only | **Pass** | 56 | 40 MHz, 55 MHz | 23 of 23 frames |
-| 3 | DALI | not started | | | |
-| 4 | TLC5620 | not started | | | |
-| 5 | AVR PDI | not started | | | |
+| 3 | DALI, commands and answers | **Pass** | 54 | 50 MHz, 59 MHz | 23 commands, 21 answers |
+| 4 | TLC5620, four channels | **Pass** | 29 | 50 MHz, 84 MHz | 28 of 28 settings |
+| 5 | AVR PDI, instructions and answers | **Pass** | 47 | 50 MHz, 58 MHz | 46 of 46 instructions, 21 with answers |
 
 ### 1. S/PDIF
 
@@ -88,3 +88,38 @@ Drawn on 2026-12-26 at 12:04 UTC with `draw.py --fetch`, once. Round 35161012 is
 - **The check can fail:** six planted bugs (CRC start value, CRC polynomial, fixed bits in the CRC, idle time, TxEN, start sequence) are all found.
 - **Not done:** receiving, slots and synchronization, the trailing sequence of the dynamic segment, channel B.
 - **To repeat:** as above, with `COCOTB_TEST_MODULES=blind_flexray`.
+
+### 3. DALI
+
+`bridges/dali_from_sram.v` sends a list of up to 127 commands from the chip's memory, waits for a lamp's answer to each and writes it behind its command. One PIO sends and is the clock of it all, the other receives and finds its timing again in every bit.
+
+- **Messages:** 23 random commands of 16 bits, 20 of them with a random answer. The other three get none, one that comes too late, and one that breaks off: the chip has to tell these apart from good ones, and does. sigrok reads all commands and all whole answers, also the late one.
+- **Answers:** from a lamp model that we wrote from the documents below. It reads the commands with the limits of a DALI transmitter and answers with half bits of 335 to 498 us, at 2.0 to 12.4 ms after the command.
+- **Specification:** IEC 62386-101 is not free. The times are from the [public part of its amendment](https://cdn.standards.iteh.ai/samples/23718/c36907f38d584010bb859aebd9217fd7/IEC-62386-101-2014-AMD1-2018.pdf) (half bit of 400.0 to 433.3 us, answers from 2.4 to 12.4 ms count, after 13.4 ms not) and from [Renesas R01AN4653](https://www.renesas.com/en/document/apn/rl78g13-dali-2-communication-driver-application-notes-rev101), which quotes its receiver table. It is not clear from them whether the time to an answer counts from the last edge or from the end of the last bit. The test takes the stricter one at both ends.
+- **Bit times:** a half bit is 20,832 clocks, 416.64 us at 50 MHz.
+- **Simulated time:** a run with the 50 MHz bitstream is more than a second of bus time, so there is one on RTL and one on the netlist. The other runs, 6 on RTL and 3 on the netlist, use the same placement for a 500 kHz clock: only the two clock dividers differ.
+- **The check can fail:** seven planted bugs (bit order, listening too short and too long, sender and receiver too slow, a lost bit, an inverted answer) are all found.
+- **Not done:** commands of 24 bits, more than one controller on the bus.
+- **To repeat:** as above, with `COCOTB_TEST_MODULES=blind_dali`. It takes 17 minutes on RTL.
+
+### 4. TLC5620
+
+A digital-to-analog converter from Texas Instruments with four outputs. `bridges/tlc5620_from_sram.v` plays a list of up to 256 settings again and again, so the chip makes waveforms on four channels. One PIO drives all four lines, the other is free.
+
+- **Messages:** a message is a setting: channel, range and 8 bits, random. Each list has 24, and the first 4 are sent a second time. About 40% also tell the converter to change all outputs at once.
+- **Specification:** [data sheet SLAS081E](https://www.ti.com/lit/ds/symlink/tlc5620.pdf). Our own model of the converter checks all its times: clock at most 1 MHz (ours is 0.96), 50 ns of setup and hold, 250 ns pulses. A setting takes 14.3 us, or 15.3 with an update, always the same.
+- **Answers:** none, the converter only listens.
+- **The check can fail:** five planted bugs (clock too fast, no update, end of the list, bits shifted, half bytes swapped) are all found.
+- **Not done:** the converter runs on 5 V and takes only 0.8 of that or more as high, so a board needs level shifters.
+- **To repeat:** as above, with `COCOTB_TEST_MODULES=blind_tlc5620`.
+
+### 5. AVR PDI
+
+The programming and debugging port of Atmel's XMEGA microcontrollers. `bridges/pdi_from_sram.v` turns the port on, sends a list of instructions from the chip's memory and writes the device's answers into it. One PIO drives the clock and the data line in both directions, the other is free.
+
+- **Messages:** 46 instructions, 21 of them with answers of 1 to 8 bytes. After the key that opens the device's memories, they come in random order with random addresses, sizes and data. sigrok's decoded text is compared with the device model's, and the answers in the chip's memory with what the model sent. At the end the model damages two answers, one with a wrong parity bit and one with a low stop bit, and the chip marks both.
+- **Answers:** from a device model that we wrote from the manual. It has the eight instructions, the enabling sequence, parity and stop bits, the pause of 2 to 128 bits before an answer, and memories that remember what was written.
+- **Specification:** [XMEGA AU manual, chapter 32](https://ww1.microchip.com/downloads/en/DeviceDoc/Atmel-8331-8-and-16-bit-AVR-Microcontroller-XMEGA-AU_Manual.pdf). It wants a clock above 10 kHz; ours is 1.11 MHz. The manual shows two stop bits, but sigrok's authors saw only one from real devices, so the chip takes both.
+- **The check can fail:** seven planted bugs (parity made wrong, parity and stop errors not seen, a bit too late, a second stop bit expected, line never released, clock too slow) are all found.
+- **Not done:** the instructions that write a program into flash were not tried as a sequence, and a device that does not answer stops the list; the memory shows where.
+- **To repeat:** as above, with `COCOTB_TEST_MODULES=blind_avr_pdi`.

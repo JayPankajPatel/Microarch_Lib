@@ -2,6 +2,7 @@
 against cycle-level protocol counterparts. If any of these cannot be written
 to pass within DEPTH and the config-bit budget, the ISA is not frozen."""
 
+from itertools import pairwise
 from pathlib import Path
 
 import pytest
@@ -36,6 +37,10 @@ def load(name: str, div: int = 0) -> PioModel:
         "spi_stream",
         "spdif_tx",
         "flexray_tx",
+        "dali_tx",
+        "dali_rx",
+        "tlc5620",
+        "avr_pdi",
     ],
 )
 def test_program_fits_depth(name: str) -> None:
@@ -329,3 +334,117 @@ def test_flexray_tx_sends_a_bit_and_its_enable_every_four_ticks(div: int) -> Non
     assert enable[start : start + n] == [
         w >> 1 for w in words[:-1] for _ in range(cell)
     ]
+
+
+# ---- DALI ---------------------------------------------------------------
+def test_dali_tx_sends_two_halves_per_word_without_a_gap() -> None:
+    words = [0b10, 0b01, 0b10, 0b11, 0b01, 0b11]  # [0] the first half's level
+    h = Harness(load("dali_tx"))
+    h.send(*words)
+    h.run(16 * len(words))
+    trace = h.pin_trace(0)
+    start = trace.index(0)
+    want = [w >> half & 1 for w in words for half in (0, 1) for _ in range(8)]
+    assert start < 6 and trace[start:] == want[: len(trace) - start]
+
+
+class Line:
+    """Plays levels on pin 0, one per clock, and stays high after them."""
+
+    def __init__(self, levels: list[int]) -> None:
+        self.levels = levels
+        self.at = 0
+
+    def resolve(self, pin_out: int, pin_oe: int) -> int:
+        level = self.levels[self.at] if self.at < len(self.levels) else 1
+        self.at += 1
+        return 0b1110 | level
+
+
+@pytest.mark.parametrize("half", [333.4, 416.7, 499.9])
+@pytest.mark.parametrize("data", [0x00, 0xFF, 0x55, 0xA7])
+def test_dali_rx_reads_frames_as_fast_and_slow_as_a_receiver_must(
+    data: int, half: float
+) -> None:
+    clock = 416.7 / 16 / 4  # 16 ticks a nominal half, 4 clocks a tick
+    bits = [1, *(data >> i & 1 for i in range(7, -1, -1))]
+    halves = [level for b in bits for level in (1 - b, b)]
+    levels = [1] * 40
+    for i, level in enumerate(halves):
+        levels += [level] * (round((i + 1) * half / clock) - round(i * half / clock))
+    h = Harness(load("dali_rx", 3), env=Line(levels))
+    h.run(len(levels) + 400)
+    # The start bit, 8 bits, and one more from the stop condition; each as its first half's level.
+    assert h.rx == [1 - b for b in bits] + [1]
+
+
+def test_dali_rx_reports_the_start_at_once() -> None:
+    h = Harness(load("dali_rx", 3), env=Line([1] * 40 + [0] * 20))
+    h.run(60)
+    assert h.rx == [0]
+
+
+# ---- TLC5620 ------------------------------------------------------------
+def test_tlc5620_shifts_eleven_bits_and_strobes() -> None:
+    words = [
+        0b10110100101,
+        0,
+        0b01001011010,
+        1 << 10,
+        0b11111111111,
+        0,
+    ]  # data, update or not
+    h = Harness(load("tlc5620"))
+    h.send(*words)
+    h.run(230)
+    assert not h.tx
+    data, clk, load_n, ldac_n = (h.pin_trace(i) for i in range(4))
+    driven = clk.index(0)  # pulled up until then
+    assert all(load_n[: driven + 1]) and all(ldac_n[: driven + 1])
+    events, bits = [], ""
+    for i in range(driven + 1, len(clk)):
+        if clk[i - 1] and not clk[i]:
+            assert data[i - 1] == data[i] == data[i + 1]
+            bits += str(data[i])
+        if load_n[i - 1] and not load_n[i]:
+            events.append(int(bits, 2))
+            assert len(bits) == 11
+            bits = ""
+        if ldac_n[i - 1] and not ldac_n[i]:
+            assert load_n[i]
+            events.append("update")
+    assert events == [words[0], words[2], "update", words[4]]
+
+
+# ---- AVR PDI ------------------------------------------------------------
+class Follower:
+    """A device on pin 0 that shows a new bit after every falling edge of pin 1, when the line is free."""
+
+    def __init__(self, bits: list[int]) -> None:
+        self.bits = bits
+        self.clk = 1
+
+    def resolve(self, pin_out: int, pin_oe: int) -> int:
+        lines = (pin_out & pin_oe) | (~pin_oe & 0xF)
+        clk = lines >> 1 & 1
+        if self.clk and not clk and len(self.bits) > 1:
+            self.bits.pop(0)
+        self.clk = clk
+        return lines & ~(1 - self.bits[0]) if not pin_oe & 1 else lines
+
+
+def test_avr_pdi_changes_on_the_falling_edge_and_samples_on_the_rising_one() -> None:
+    sent = [1, 0, 1, 1, 0]
+    # What it shows before the first falling edge, and then in each bit.
+    device = [int(b) for b in "1111111010"]
+    h = Harness(load("avr_pdi"), env=Follower(device))
+    h.send(*(0b10 | b for b in sent), *[0b01] * 5)
+    h.run(64 + 9 * 10 + 6)
+    data, clk = h.pin_trace(0), h.pin_trace(1)
+    rises = [i for i in range(1, len(clk)) if clk[i] and not clk[i - 1]]
+    falls = [i for i in range(1, len(clk)) if clk[i - 1] and not clk[i]]
+    assert falls[0] > 64 and all(data[: falls[0]])  # high for the enabling time
+    assert {b - a for a, b in pairwise(falls)} == {9}
+    assert [data[i] for i in rises[:5]] == sent
+    assert all(i in falls for i in range(1, falls[5]) if data[i] != data[i - 1])
+    assert h.rx[:9] == [*sent, 1, 0, 1, 0]

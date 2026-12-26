@@ -1,0 +1,24 @@
+; TI TLC5620, a converter with four outputs. A bit is 4 ticks, at most 1 MHz (div = f_clk/4 MHz, or more).
+; Pins: 0 = DATA, 1 = CLK, 2 = LOAD, 3 = LDAC. The converter takes a bit as CLK falls.
+; Fabric words, two for a setting: the 11 bits, [10] first; then [10] = 1 to change all outputs now.
+; From the second one on the fabric has 6 ticks to have the next setting ready.
+.side_set
+.side_pin 1
+.out_base 0
+.set_base 2
+.set_count 2
+.out_shift left
+        set pins, 0b11          side 0      ; LOAD and LDAC high (before driving them)
+        set pindirs, 0b1111     side 0
+word:   pull                    side 0
+        set x, 10               side 0
+bit:    out pins, 1             side 1 [1]
+        jmp x-- bit             side 0 [1]
+        set pins, 0b10          side 0 [1]  ; LOAD: the bits go into the channel's register
+        set pins, 0b11          side 0
+        pull                    side 0
+        out x, 1                side 0
+        jmp !x word             side 0 [3]
+        set pins, 0b01          side 0 [1]  ; LDAC: from the registers to the outputs
+        set pins, 0b11          side 0
+        jmp word                side 0

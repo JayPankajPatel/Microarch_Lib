@@ -25,12 +25,12 @@ iverilog -g2012 -s bridge_tb -o tb.vvp fabric/* bridge_tb.v 2> >(grep -v sorry >
 col=$(grep -m1 ',pio_bel,' "$proj/.FABulous/bel.txt" | cut -dY -f1)
 pads=$(grep -c ',IO_1_bidirectional_frame_config_pass,' "$proj/.FABulous/bel.txt")
 designs=(uart_to_spi spi_to_uart uart_to_i2c i2c_to_uart)
-[ "$pads" -ge 8 ] && designs+=(i2c_to_spi spi_to_can three_protocols uart_listener spi_fault uart_memo can_from_sram spdif_from_sram flexray_from_sram)
+[ "$pads" -ge 8 ] && designs+=(i2c_to_spi spi_to_can three_protocols uart_listener spi_fault uart_memo can_from_sram spdif_from_sram flexray_from_sram dali_from_sram tlc5620_from_sram pdi_from_sram)
 # Placement seeds, in the order above: best of 8 to 160 by post-layout timing on the 6-column
 # fabric (README). Time the bitstream before using another.
 # Run the chip tests on the netlist too: with some seeds, unused inputs of the reset's inverter hang on registers
 # that it resets. Harmless on the chip, but in simulation they stay unknown for ever (ADR 0044).
-read -ra seeds <<<"${SEEDS:-17 34 6 43 8 13 30 1 20 18 51 59 22}"
+read -ra seeds <<<"${SEEDS:-17 34 6 43 8 13 30 1 20 18 51 59 22 51 21 11}"
 
 for k in "${!designs[@]}"; do
   d=${designs[k]} seed=${seeds[k]:-1}
@@ -44,11 +44,11 @@ for k in "${!designs[@]}"; do
     "$proj/Test/Makefile" >Makefile
   # Every design uses the flip-flops' reset inputs: with resets made of lookup tables, registers stay X
   # on the netlist. The two CAN designs use the enable inputs too, for 55 logic cells instead of 72, spi_to_uart and
-  # flexray_from_sram for speed. three_protocols cannot:
+  # flexray_from_sram for speed, dali_from_sram for 54 instead of 65. three_protocols cannot:
   # with enables it has more different control signals than the 8 tiles can take.
   reset='-ff \$$_SDFF_PP?_ 0' enable='-ff \$$_DFFE_PP_ 0 -ff \$$_SDFFCE_PP?P_ 0'
   prims="-extra-plib $proj/user_design/custom_prims.v $reset"
-  case $d in spi_to_can | can_from_sram | spi_to_uart | flexray_from_sram) prims+=" $enable" ;; esac
+  case $d in spi_to_can | can_from_sram | spi_to_uart | flexray_from_sram | dali_from_sram) prims+=" $enable" ;; esac
   FAB_ROOT=$proj make DESIGN=$d "CUSTOM_PRIMS=$prims" run_yosys >"$d.yosys.log" 2>&1
   FAB_ROOT=$proj nextpnr-generic --uarch fabulous --json "$d.json" -o fasm="$d.fasm" --freq 60 --seed "$seed" --timing-allow-fail \
     --report "$d.report.json" -l "$d.npnr.log" -q
@@ -62,9 +62,9 @@ for k in "${!designs[@]}"; do
   echo "$d: $(grep -oE 'FABULOUS_LC: *[0-9]+/ *[0-9]+' "$d.npnr.log" | head -1)"
 done
 
-# The last eight are checked in ../tt_top/cocotb/: test_can.py, test_three.py, test_snapshot.py,
+# The last eleven are checked in ../tt_top/cocotb/: test_can.py, test_three.py, test_snapshot.py,
 # test_fault.py, test_memory.py, test_can_memory.py, blind_spdif.py,
-# blind_flexray.py.
+# blind_flexray.py, blind_dali.py, blind_tlc5620.py, blind_avr_pdi.py.
 {
 vvp tb.vvp +mode=0 +n=200 +bitstream_hex=uart_to_spi.hex
 vvp tb.vvp +mode=1 +n=200 +bitstream_hex=spi_to_uart.hex

@@ -1,0 +1,13 @@
+; DALI, a bit per word as two halves of 8 ticks: 416.7 us each (div = f_clk/19200 - 1).
+; Pin 0 = the bus, low = active.
+; Fabric word: tdata[0] = the first half's level, tdata[1] the second's, needed every 16 ticks without fail.
+; A beat comes back in the middle of every bit.
+.out_base 0
+.out_shift right
+        set pins, 1             ; idle (value first: no glitch)
+        set pindirs, 0b0001
+bit:    pull
+        out pins, 1     [6]
+        push                            ; a beat of no meaning: the middle of the bit
+        out pins, 1     [5]             ; and 2 for jmp and pull
+        jmp bit

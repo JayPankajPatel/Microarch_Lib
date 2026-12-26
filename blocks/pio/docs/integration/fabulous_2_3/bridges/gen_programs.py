@@ -25,6 +25,10 @@ for name in (
     "spi_stream",
     "spdif_tx",
     "flexray_tx",
+    "dali_tx",
+    "dali_rx",
+    "tlc5620",
+    "avr_pdi",
 ):
     prog = assemble((PIO / "sw/programs" / f"{name}.pio").read_text())
     tag = name.upper()

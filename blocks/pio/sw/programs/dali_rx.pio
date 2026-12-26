@@ -1,0 +1,22 @@
+; DALI receiver. 16 ticks per nominal half bit of 416.7 us (div = f_clk/38400 - 1). Pin 0 = the bus.
+; Every beat is one level, bit 0: first the start's low, then the first half of each bit, which is the
+; bit inverted. After the last bit the idle line gives one more, a high. Then it waits for an edge.
+;
+; Every bit has an edge in its middle. From there the next bit's first half is at 547 to 599 us: after the
+; latest edge between the bits (500) and before the earliest middle (667), so it follows any sender
+; that a receiver has to accept.
+.in_base 0
+.in_shift left
+.jmp_pin 0
+        wait 1 pin 0            ; idle (also skips the low that the pin reads right after a reset)
+        wait 0 pin 0
+bit:    in pins, 1
+        push
+        jmp pin, high
+        wait 1 pin 0            ; the middle of a 1
+        jmp half
+high:   wait 0 pin 0            ; the middle of a 0
+half:   nop             [7]
+        nop             [7]
+        nop             [2]
+        jmp bit
