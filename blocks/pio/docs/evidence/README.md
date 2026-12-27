@@ -48,5 +48,6 @@ For the claims in the [submission guide](../submission.md). Everything in the ta
 
 - Silicon, a real board, a real bus. That includes the read rate: no delay was measured.
 - Simulation with gate delays; supply drop that changes with time.
-- The run on the Kintex card (2026-12-25, 13 of 13 tests) shows the logic working on an FPGA. It says nothing about the chip's speed, missing resets or real wiring. Its log is not in this folder yet.
+- The run on the Kintex card (2026-12-25, 13 of 13 tests) shows the logic working on an FPGA. It says nothing about the chip's speed, missing resets or real wiring. The tests passed again on 2026-12-26, with the two processors for `cpu_fuzzer` beside the chip: [card_test.txt](card_test.txt).
+- On 2026-12-26 `cpu_fuzzer` ran on the same card for 200 ms and logged the same 12 faults as in simulation: [cpu_fuzz_card.txt](cpu_fuzz_card.txt).
 - The blind draw (#39): the [rules and results](../blind_draw/README.md). All five pass; the FlexRay design only transmits.

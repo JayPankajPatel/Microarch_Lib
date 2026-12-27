@@ -1,0 +1,30 @@
+The chip emulated on the AS02MC04 card (XCKU3P), 2026-12-26: ./chip.sh test, complete output
+
+  PASS memory: 512 bytes written and read back
+  PASS uart_to_spi: 8 bytes
+  PASS spi_to_uart: commands
+  PASS spi_to_uart: 24 bytes
+  PASS uart_to_i2c: 8 bytes, target stretches the clock
+  PASS i2c_to_uart: 8 bytes
+  PASS i2c_to_uart: register
+  PASS i2c_to_uart: bus
+  PASS i2c_to_spi: 8 bytes
+  PASS i2c_to_spi: register
+  PASS i2c_to_spi: no device at the address
+  PASS three_protocols: UART to SPI, 8 bytes
+  PASS three_protocols: I2C to UART meanwhile, 5 bytes
+  PASS spi_to_can: 123 00ffa590b5daff24
+  PASS spi_to_can: 7ff 
+  PASS spi_to_can: 000 00000000
+  PASS spi_to_can: sent again without an ACK
+  PASS can_from_sram: slot 0
+  PASS can_from_sram: slot 5
+  PASS can_from_sram: slot 7
+  PASS uart_memo: says b'Jane Str' again
+  PASS uart_memo: it is in the memory
+  PASS uart_listener: recorded 8 bytes
+  PASS spi_fault: 02103c5a becomes 0210bc5a
+  PASS spi_fault: 03103c5a becomes 03103c5a
+  PASS replay: recorded from the SPI bus
+  PASS replay: the target reads one bit differently
+  13 of 13 tests pass (1 s)

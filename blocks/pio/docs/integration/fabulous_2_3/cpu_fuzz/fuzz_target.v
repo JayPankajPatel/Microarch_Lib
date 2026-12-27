@@ -8,7 +8,10 @@
 module fuzz_target (
     input  wire clk, rst_n,
     input  wire sck, mosi,
-    output wire miso_a, miso_b
+    output wire miso_a, miso_b,
+    // Core A's clock: whoever instantiates this passes on the next edge of clk while step_a is high.
+    output wire step_a,
+    input  wire clk_a
 );
 `ifdef FUZZ_BY_HAND
     // The testbench takes the port over to run a single test.
@@ -28,7 +31,8 @@ module fuzz_target (
     wire idle = quiet[7];
     always @(posedge clk)
         if (!rst_n) begin
-            {sck_r, mosi_r} <= 4'd0; n <= 6'd0; quiet <= 8'h80; in <= 64'd0; held <= 64'd0; last <= 1'b0; go <= 1'b0;
+            sck_r <= 2'b11;  // the pin is pulled up until the chip drives it: that is no first bit
+            mosi_r <= 2'd0; n <= 6'd0; quiet <= 8'h80; in <= 64'd0; held <= 64'd0; last <= 1'b0; go <= 1'b0;
             {out_a, out_b} <= 64'd0;
         end else begin
             sck_r <= {sck_r[0], sck_in};
@@ -48,31 +52,32 @@ module fuzz_target (
     assign miso_a = n[5] && out_a[31];
     assign miso_b = n[5] && out_b[31];
     wire rst = !rst_n || idle;
-    `FUZZ_CORE_A a (.clk(clk), .rst(rst), .go(go), .instr(held[63:32]), .rdata(held[31:0]), .res(res_a));
-    serv_step b (.clk(clk), .rst(rst), .go(go), .instr(held[63:32]), .rdata(held[31:0]), .res(res_b));
+    `FUZZ_CORE_A a (.step(step_a), .clk_core(clk_a), .clk(clk), .rst(rst), .go(go), .instr(held[63:32]), .rdata(held[31:0]), .res(res_a));
+    serv_step b (.step(), .clk_core(1'b0), .clk(clk), .rst(rst), .go(go), .instr(held[63:32]), .rdata(held[31:0]), .res(res_b));
 endmodule
 
 // A single-cycle core: its own clock gives one edge for each instruction.
-module risc_step (input wire clk, rst, go, input wire [31:0] instr, rdata, output reg [31:0] res);
-    reg [2:0] step;
-    reg clk_core, stored;
+module risc_step (output wire step, input wire clk_core, clk, rst, go, input wire [31:0] instr, rdata, output reg [31:0] res);
+    reg [2:0] at;
+    reg stored;
+    assign step = at[0];
     wire [31:0] pc, adr, dat;
     wire we;
     always @(posedge clk)
         if (rst) begin
-            step <= 3'd0; clk_core <= 1'b0; stored <= 1'b0; res <= 32'd0;
+            at <= 3'd0; stored <= 1'b0; res <= 32'd0;
         end else begin
-            step <= {step[1:0], go};
-            clk_core <= step[0];
-            if (step[0]) begin stored <= we; if (we) res <= dat ^ adr; end
-            if (step[2] && !stored) res <= pc;
+            at <= {at[1:0], go};
+            if (at[0]) begin stored <= we; if (we) res <= dat ^ adr; end
+            if (at[2] && !stored) res <= pc;
         end
     risc_netlist core (.clk(clk_core), .reset(rst), .Instr(instr), .ReadData(rdata), .PC(pc), .MemWrite(we),
                        .ALUResult(adr), .WriteData(dat));
 endmodule
 
 // SERV asks for an instruction, takes 40 to 70 clocks and asks for the next.
-module serv_step (input wire clk, rst, go, input wire [31:0] instr, rdata, output reg [31:0] res);
+module serv_step (output wire step, input wire clk_core, clk, rst, go, input wire [31:0] instr, rdata, output reg [31:0] res);
+    assign step = 1'b0;
     reg  give, run, stored, dack;
     wire icyc, dcyc, dwe;
     wire [31:0] iadr, dadr, ddat;

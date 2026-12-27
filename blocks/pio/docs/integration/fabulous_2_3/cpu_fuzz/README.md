@@ -10,9 +10,9 @@ The processor on trial is a single-cycle RISC-V core that the author wrote for a
                                                    processor. No fuzzing logic
 ```
 
-## Result, in simulation
+## Result
 
-250 rounds of 24 tests, 128 ms of the chip's time at 50 MHz, about 47,000 tests a second. 12 of the 24 kinds differ. Every finding was run again alone, without the chip, and compared with SERV and with a model in Python (`iss.py`).
+In simulation: 250 rounds of 24 tests, 128 ms of the chip's time at 50 MHz, about 47,000 tests a second. 12 of the 24 kinds differ. Every finding was run again alone, without the chip, and compared with SERV and with a model in Python (`iss.py`).
 
 | After | Instruction | What the processor does |
 |---|---|---|
@@ -26,13 +26,15 @@ The processor on trial is a single-cycle RISC-V core that the author wrote for a
 | 0.70 ms | `xori` | right value, but jumps |
 | 75.9 ms | `addi x1, x2, 42` | multiplies: the decoder takes seven bits of the number for a multiply, 1 number in 128 |
 
-- **No false alarms:** SERV against itself, 6,000 tests, logs nothing.
+- **On an FPGA:** the chip and both processors on a Kintex UltraScale+ card, 200 ms at 50 MHz on 2026-12-26: the same 12 findings, with the same instructions and numbers at the same tests ([output](../../../evidence/cpu_fuzz_card.txt)). The computer loaded the chip, started and stopped it, and read its memory.
+- **No false alarms:** in simulation, SERV against itself, 6,000 tests, logs nothing.
 - **After layout:** the netlist logs the same first 11 at the same times (3 rounds, two sets of start values for the processor's registers).
 - **Timing:** 64 MHz in the slow corner, 50 needed.
 
 ## What it does not show
 
-- It is a simulation. The run on an FPGA is still to be done.
+- The chip was emulated on the FPGA; it is not made yet. The processors were on the same FPGA, not a separate chip on a board.
+- The runs without the chip, SERV against itself and the netlist were in simulation only.
 - It is not faster than software that has the processor's source: a compiled simulation (Verilator) of both processors does 22,000 tests a second on one core of a Ryzen 9 9900X. The chip needs no source, only the processor's pins.
 - We had read a part of the processor's decoder before and expected the `addi` fault. The fuzzer was not told.
 - Only RV32I, only aligned addresses, no byte or half word loads and stores, no registers but x1 to x3.
